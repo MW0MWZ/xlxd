@@ -724,6 +724,8 @@ REF123 192.168.1.100 BC               # XLX module B links to REF123 module C
 - Voice traffic flows bidirectionally between the linked XLX module and the remote REF module
 - **No AMBEd required for D-Star**: REF and D-Star both use AMBE+ codec, so voice data passes directly through XLXd
 - DMR, YSF, NXDN, M17, and P25 users are transcoded via AMBEd as normal
+- XLX logs in with `PEER_LOGIN_CALLSIGN` from `[DPlus]` in `xlxd.ini`, and sends it in RPT1 with the local module. A REF reflector can refuse traffic ("rpt1 not registered") unless it is a callsign registered on the D-Star gateway network, so set it to yours. Left empty, XLX uses its own callsign as `REFnnn`
+- XLX only takes traffic for the linked REF module: a header is accepted when its RPT1 or RPT2 is the REF callsign with that module, as in ircDDBGateway. Headers naming another module of the same REF are dropped. A REF that names itself in neither field is passed as before, and logged once
 
 ### Module Mapping
 
@@ -772,7 +774,7 @@ XLX (client)                           REF (server)
 - The REF reflector must be accessible from your XLX server
 - D-Star traffic flows directly without transcoding
 - Other modes (DMR, YSF, M17, etc.) are transcoded via AMBEd
-- XLX identifies itself using its configured callsign (with REF prefix)
+- XLX identifies itself using its configured callsign (with REF prefix), or `PEER_LOGIN_CALLSIGN` from `[DPlus]` in `xlxd.ini` when it is set
 - Connection state is logged: connecting → logging in → connected
 
 ---
@@ -967,6 +969,8 @@ XLX (client)                           DCS (server)
 - If stuck at "connecting", the REF may be unreachable or port blocked
 - If stuck at "logging in", the REF may be rejecting the login (check REF's whitelist)
 - If "login nack" received, your callsign may not be authorized on that REF
+- If the REF logs "transmit prohibited, rpt1 not registered", set `PEER_LOGIN_CALLSIGN` in `xlxd.ini` to a callsign registered on the D-Star gateway network
+- If XLX logs that the peer "sent a header with RPT1 ... and RPT2 ..., neither is REFnnn", the name in xlxd.interlink is not the name the reflector uses for itself. Traffic is still passed, but from all of its modules
 
 ### XRF peering issues
 - Verify the XRF hostname and port are correct in xlxd.interlink (default port 30001)
@@ -1035,6 +1039,7 @@ GPL v3 - See LICENSE file for details.
   - Cross-mode patterns and protocol handling inspiration
 
 ### REF/DPlus Reflector Peering
+- **Dan Srebnick (K2IE)** - DPlus login refinements
 - **Andy Taylor (MW0MWZ)** - REF/DPlus reflector peering implementation
   - Native DPlus protocol peering support (XLX as client to REF)
   - Bidirectional voice bridging between REF reflectors and XLX
