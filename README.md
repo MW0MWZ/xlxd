@@ -350,7 +350,8 @@ nano /xlxd/xlxd.ini
 ```
 
 Set at least `CALLSIGN` and `LISTEN_IP`, and `TRANSCODER_HOST` (an IP or hostname) if AMBEd is on
-another machine. Anything left out uses the default from `main.h`. xlxd checks
+another machine. If AMBEd is on this machine, leave `TRANSCODER_HOST` at `127.0.0.1` and set
+AMBEd's `LISTEN_IP` to `127.0.0.1` too. Anything left out uses the default from `main.h`. xlxd checks
 the file every 3 minutes, and most changes apply without a restart; the file
 says which ones need one.
 
