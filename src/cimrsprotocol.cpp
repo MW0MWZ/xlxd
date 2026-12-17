@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 29/10/2019.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -185,7 +186,7 @@ void CImrsProtocol::Task(void)
     if ( m_LastKeepaliveTime.DurationSinceNow() > IMRS_KEEPALIVE_PERIOD )
     {
         //
-        HandleKeepalives();
+        RunKeepalives();
         
         // update time
         m_LastKeepaliveTime.Now();
@@ -334,7 +335,7 @@ void CImrsProtocol::HandleQueue(void)
         {
             // update local stream cache or send quintet when needed
             uint8 sid = packet->GetImrsPacketSubId();
-            if ( (sid >= 0) && (sid <= 4) )
+            if ( sid <= 4 )
             {
                 m_StreamsCache[iModId].m_dvFrames[sid] = CDvFramePacket((const CDvFramePacket &)*packet);
                 if ( sid == 4 )
@@ -384,8 +385,15 @@ void CImrsProtocol::HandleKeepalives(void)
     std::vector<CClient *> toRemove;
     while ( (client = clients->FindNextClient(PROTOCOL_IMRS, &index)) != NULL )
     {
+        // no longer allowed by the white and black lists ?
+        if ( IsLinkRevoked(client) )
+        {
+            // collect for removal after loop
+            std::cout << "IMRS client " << client->GetCallsign() << " unlinked, no longer allowed by the access lists" << std::endl;
+            toRemove.push_back(client);
+        }
         // is this client busy ?
-        if ( client->IsAMaster() )
+        else if ( client->IsAMaster() )
         {
             // yes, just tickle it
             client->Alive();

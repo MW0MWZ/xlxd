@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 31/10/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -43,7 +44,7 @@ CClients::~CClients()
 {
     m_Mutex.lock();
     {
-        for ( int i = 0; i < m_Clients.size(); i++ )
+        for ( int i = 0; (size_t)i < m_Clients.size(); i++ )
         {
             delete m_Clients[i];
         }
@@ -60,7 +61,7 @@ void CClients::AddClient(CClient *client)
 {
     // first check if client already exists
     bool found = false;
-    for ( int i = 0; (i < m_Clients.size()) && !found; i++ )
+    for ( int i = 0; ((size_t)i < m_Clients.size()) && !found; i++ )
     {
         found = (*client == *m_Clients[i]);
         // if found, refresh the existing client's keepalive time
@@ -100,7 +101,7 @@ void CClients::RemoveClient(CClient *client)
 {    
     // look for the client
     bool found = false;
-    for ( int i = 0; (i < m_Clients.size()) && !found; i++ )
+    for ( int i = 0; ((size_t)i < m_Clients.size()) && !found; i++ )
     {
         // compare objetc pointers
         if ( (m_Clients[i]) ==  client )
@@ -128,7 +129,7 @@ void CClients::RemoveClient(CClient *client)
 
 CClient *CClients::GetClient(int i)
 {
-    if ( (i >= 0) && (i < m_Clients.size()) )
+    if ( (i >= 0) && ((size_t)i < m_Clients.size()) )
     {
         return m_Clients[i];
     }
@@ -141,7 +142,7 @@ CClient *CClients::GetClient(int i)
 bool CClients::IsClient(CClient *client) const
 {
     bool found = false;
-    for ( int i = 0; (i < m_Clients.size()) && !found; i++ )
+    for ( int i = 0; ((size_t)i < m_Clients.size()) && !found; i++ )
     {
         found = (m_Clients[i] == client);
     }
@@ -156,7 +157,7 @@ CClient *CClients::FindClient(const CIp &Ip)
     CClient *client = NULL;
     
     // find client
-    for ( int i = 0; (i < m_Clients.size()) && (client == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Clients.size()) && (client == NULL); i++ )
     {
         if ( m_Clients[i]->GetIp() == Ip )
         {
@@ -173,7 +174,7 @@ CClient *CClients::FindClient(const CIp &Ip, int Protocol)
     CClient *client = NULL;
     
     // find client
-    for ( int i = 0; (i < m_Clients.size()) && (client == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Clients.size()) && (client == NULL); i++ )
     {
         if ( (m_Clients[i]->GetIp() == Ip)  && (m_Clients[i]->GetProtocol() == Protocol))
         {
@@ -190,7 +191,7 @@ CClient *CClients::FindClient(const CIp &Ip, int Protocol, char ReflectorModule)
     CClient *client = NULL;
     
     // find client
-    for ( int i = 0; (i < m_Clients.size()) && (client == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Clients.size()) && (client == NULL); i++ )
     {
         if ( (m_Clients[i]->GetIp() == Ip)  &&
              (m_Clients[i]->GetReflectorModule() == ReflectorModule) &&
@@ -209,7 +210,7 @@ CClient *CClients::FindClient(const CCallsign &Callsign, const CIp &Ip, int Prot
     CClient *client = NULL;
     
     // find client
-    for ( int i = 0; (i < m_Clients.size()) && (client == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Clients.size()) && (client == NULL); i++ )
     {
         if ( m_Clients[i]->GetCallsign().HasSameCallsign(Callsign) &&
              (m_Clients[i]->GetIp() == Ip)  &&
@@ -228,7 +229,7 @@ CClient *CClients::FindClient(const CCallsign &Callsign, char module, const CIp 
     CClient *client = NULL;
     
     // find client
-    for ( int i = 0; (i < m_Clients.size()) && (client == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Clients.size()) && (client == NULL); i++ )
     {
         if ( m_Clients[i]->GetCallsign().HasSameCallsign(Callsign) &&
              (m_Clients[i]->GetModule() == module) &&
@@ -248,7 +249,7 @@ CClient *CClients::FindClient(const CCallsign &Callsign, int Protocol)
     CClient *client = NULL;
     
     // find client
-    for ( int i = 0; (i < m_Clients.size()) && (client == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Clients.size()) && (client == NULL); i++ )
     {
         if ( (m_Clients[i]->GetProtocol() == Protocol) &&
              m_Clients[i]->GetCallsign().HasSameCallsign(Callsign) )
@@ -270,7 +271,7 @@ CClient *CClients::FindNextClient(int Protocol, int *index)
     
     // find next client
     bool found = false;
-    for ( int i = *index+1; (i < m_Clients.size()) && !found; i++ )
+    for ( int i = *index+1; ((size_t)i < m_Clients.size()) && !found; i++ )
     {
         if ( m_Clients[i]->GetProtocol() == Protocol )
         {
@@ -288,7 +289,7 @@ CClient *CClients::FindNextClient(const CIp &Ip, int Protocol, int *index)
     
     // find next client
     bool found = false;
-    for ( int i = *index+1; (i < m_Clients.size()) && !found; i++ )
+    for ( int i = *index+1; ((size_t)i < m_Clients.size()) && !found; i++ )
     {
         if ( (m_Clients[i]->GetProtocol() == Protocol) &&
              (m_Clients[i]->GetIp() == Ip) )
@@ -307,7 +308,7 @@ CClient *CClients::FindNextClient(const CCallsign &Callsign, const CIp &Ip, int 
     
     // find next client
     bool found = false;
-    for ( int i = *index+1; (i < m_Clients.size()) && !found; i++ )
+    for ( int i = *index+1; ((size_t)i < m_Clients.size()) && !found; i++ )
     {
         if ( (m_Clients[i]->GetProtocol() == Protocol) &&
             (m_Clients[i]->GetIp() == Ip) &&

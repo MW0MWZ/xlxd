@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 31/10/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -92,8 +93,8 @@ void CCallsign::SetCallsign(const uint8 *buffer, int len)
 {
     // set callsign
     ::memset(m_Callsign, ' ', sizeof(m_Callsign));
-    ::memcpy(m_Callsign, buffer, MIN(len, sizeof(m_Callsign)));
-    for ( int i = 0; i < sizeof(m_Callsign); i++ )
+    ::memcpy(m_Callsign, buffer, MIN((size_t)len, sizeof(m_Callsign)));
+    for ( int i = 0; (size_t)i < sizeof(m_Callsign); i++ )
     {
         if ( m_Callsign[i] == 0 )
         {
@@ -108,9 +109,9 @@ void CCallsign::SetCallsign(const uint8 *buffer, int len)
 
 void CCallsign::PatchCallsign(int off, const uint8 *patch, int len)
 {
-    if ( off < sizeof(m_Callsign) )
+    if ( (size_t)off < sizeof(m_Callsign) )
     {
-        ::memcpy(m_Callsign, patch, MIN(len, sizeof(m_Callsign) - off));
+        ::memcpy(m_Callsign, patch, MIN((size_t)len, sizeof(m_Callsign) - off));
     }
 }
 
@@ -126,7 +127,7 @@ void CCallsign::GetCallsign(uint8 *buffer) const
 void CCallsign::GetCallsignString(char *sz) const
 {
     int i;
-    for ( i = 0; (i < sizeof(m_Callsign)) && (m_Callsign[i] != ' '); i++ )
+    for ( i = 0; ((size_t)i < sizeof(m_Callsign)) && (m_Callsign[i] != ' '); i++ )
     {
         sz[i] = m_Callsign[i];
     }
@@ -146,7 +147,7 @@ bool CCallsign::HasSameCallsignWithWildcard(const CCallsign &callsign) const
     bool same = true;
     bool done = false;
     
-    for ( int i = 0; (i < sizeof(m_Callsign)) && same && !done; i++ )
+    for ( int i = 0; ((size_t)i < sizeof(m_Callsign)) && same && !done; i++ )
     {
         if ( !(done = ((m_Callsign[i] == '*') || (callsign[i] == '*'))) )
         {

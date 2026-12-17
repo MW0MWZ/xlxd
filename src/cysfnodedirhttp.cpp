@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 08/10/2019.
 //  Copyright © 2019 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -197,9 +198,12 @@ bool CYsfNodeDirHttp::HttpGet(const char *hostname, const char *filename, int po
     int requestLen = ::snprintf(request, sizeof(request),
         "GET /%s HTTP/1.0\r\nHost: %s\r\nFrom: %s\r\nUser-Agent: xlxd\r\n\r\n",
         filename, hostname, (const char *)g_Reflector.GetCallsign());
-    if ( requestLen > 0 && requestLen < (int)sizeof(request) )
+    if ( (requestLen <= 0) || (requestLen >= (int)sizeof(request)) ||
+         (::write(sock_id, request, requestLen) != requestLen) )
     {
-        ::write(sock_id, request, requestLen);
+        std::cout << "Cannot send request to host " << hostname << std::endl;
+        ::close(sock_id);
+        return false;
     }
 
     buffer->clear();

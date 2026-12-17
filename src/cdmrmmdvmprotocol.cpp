@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 104/03/2017.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -51,7 +52,6 @@
 
 static uint8 g_DmrSyncBSVoice[]    = { 0x07,0x55,0xFD,0x7D,0xF7,0x5F,0x70 };
 static uint8 g_DmrSyncBSData[]     = { 0x0D,0xFF,0x57,0xD7,0x5D,0xF5,0xD0 };
-static uint8 g_DmrSyncMSVoice[]    = { 0x07,0xF7,0xD5,0xDD,0x57,0xDF,0xD0 };
 static uint8 g_DmrSyncMSData[]     = { 0x0D,0x5D,0x7F,0x77,0xFD,0x75,0x70 };
 
 
@@ -340,7 +340,7 @@ void CDmrmmdvmProtocol::Task(void)
     if ( m_LastKeepaliveTime.DurationSinceNow() > DMRMMDVM_KEEPALIVE_PERIOD )
     {
         //
-        HandleKeepalives();
+        RunKeepalives();
         
         // update time
         m_LastKeepaliveTime.Now();
@@ -706,8 +706,20 @@ void CDmrmmdvmProtocol::HandleKeepalives(void)
     std::vector<CClient *> toRemove;
     while ( (client = clients->FindNextClient(PROTOCOL_DMRMMDVM, &index)) != NULL )
     {
+        // no longer allowed by the white and black lists ?
+        if ( IsLinkRevoked(client) )
+        {
+            // disconnect
+            CBuffer disconnect;
+            EncodeClosePacket(&disconnect, client);
+            m_Socket.Send(disconnect, client->GetIp());
+
+            // collect for removal after loop
+            std::cout << "DMRmmdvm client " << client->GetCallsign() << " unlinked, no longer allowed by the access lists" << std::endl;
+            toRemove.push_back(client);
+        }
         // is this client busy ?
-        if ( client->IsAMaster() )
+        else if ( client->IsAMaster() )
         {
             // yes, just tickle it
             client->Alive();
@@ -843,7 +855,7 @@ bool CDmrmmdvmProtocol::IsValidOptionPacket(const CBuffer &Buffer, CCallsign *ca
     return valid;
 }
 
-bool CDmrmmdvmProtocol::IsValidRssiPacket(const CBuffer &Buffer, CCallsign *callsign, int *rssi)
+bool CDmrmmdvmProtocol::IsValidRssiPacket(const CBuffer &Buffer, CCallsign *, int *)
 {
     uint8 tag[] = { 'R','P','T','I','N','T','R' };
     
@@ -895,7 +907,6 @@ bool CDmrmmdvmProtocol::IsValidDvHeaderPacket(const CBuffer &Buffer, CDvHeaderPa
                 // crack DMR header
                 uint32 uiSrcId = MAKEDWORD(MAKEWORD(Buffer.data()[7],Buffer.data()[6]),MAKEWORD(Buffer.data()[5],0));
                 uint32 uiDstId = MAKEDWORD(MAKEWORD(Buffer.data()[10],Buffer.data()[9]),MAKEWORD(Buffer.data()[8],0));
-                uint32 uiRptrId = MAKEDWORD(MAKEWORD(Buffer.data()[14],Buffer.data()[13]),MAKEWORD(Buffer.data()[12],Buffer.data()[11]));
                 //uint8 uiVoiceSeq = (Buffer.data()[15] & 0x0F);
                 uint32 uiStreamId32; ::memcpy(&uiStreamId32, &Buffer.data()[16], sizeof(uint32));
                 // fold-XOR both halves to mix all 32 bits into 16
@@ -1083,14 +1094,14 @@ void CDmrmmdvmProtocol::EncodeKeepAlivePacket(CBuffer *Buffer, CClient *Client)
     Buffer->Append((uint8 *)&uiDmrId, 4);
 }
 
-void CDmrmmdvmProtocol::EncodeAckPacket(CBuffer *Buffer, const CCallsign &Callsign)
+void CDmrmmdvmProtocol::EncodeAckPacket(CBuffer *Buffer, const CCallsign &)
 {
     uint8 tag[] = { 'R','P','T','A','C','K' };
     
     Buffer->Set(tag, sizeof(tag));
 }
 
-void CDmrmmdvmProtocol::EncodeConnectAckPacket(CBuffer *Buffer, const CCallsign &Callsign, uint32 AuthSeed)
+void CDmrmmdvmProtocol::EncodeConnectAckPacket(CBuffer *Buffer, const CCallsign &, uint32 AuthSeed)
 {
     uint8 tag[] = { 'R','P','T','A','C','K' };
     
@@ -1098,14 +1109,14 @@ void CDmrmmdvmProtocol::EncodeConnectAckPacket(CBuffer *Buffer, const CCallsign 
     Buffer->Append(AuthSeed);
 }
 
-void CDmrmmdvmProtocol::EncodeNackPacket(CBuffer *Buffer, const CCallsign &Callsign)
+void CDmrmmdvmProtocol::EncodeNackPacket(CBuffer *Buffer, const CCallsign &)
 {
     uint8 tag[] = { 'M','S','T','N','A','K' };
     
     Buffer->Set(tag, sizeof(tag));
 }
 
-void CDmrmmdvmProtocol::EncodeClosePacket(CBuffer *Buffer, CClient *Client)
+void CDmrmmdvmProtocol::EncodeClosePacket(CBuffer *Buffer, CClient *)
 {
     uint8 tag[] = { 'M','S','T','C','L' };
     

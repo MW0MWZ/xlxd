@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 07/11/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -102,6 +103,8 @@ public:
     // authorizations
     bool MayLink(const CCallsign &, const CIp &, int, char * = NULL);
     bool MayTransmit(const CCallsign &, const CIp &, int = PROTOCOL_ANY, char = ' ');
+    bool MayStayLinked(const CCallsign &, const CIp &) const;
+    uint32 GetListsGeneration(void) const   { return m_uiListsGeneration; }
 
     // peer list handeling
     CPeerCallsignList *GetPeerList(void)    { m_PeerList.Lock(); return &m_PeerList; }
@@ -145,6 +148,9 @@ protected:
     // thread
     std::atomic<bool>   m_bStopThread;
     std::thread         *m_pThread;
+
+    // counts reloads of the white and black lists
+    std::atomic<uint32> m_uiListsGeneration;
 
     // loop detection
     std::mutex          m_LoopMutex;

@@ -432,15 +432,21 @@ APIKEY=<a long random key, e.g. the output of: openssl rand -hex 32>
 
 `ENABLE` and `APIKEY` are both required: with `ENABLE=0`, or with no `APIKEY`
 set, nothing listens on the port at all. The key must be 32 to 256 printable
-characters with no spaces. A monitor subscribes by sending `hello <APIKEY>`;
+characters with no spaces, and no `#` or `;`, which start a comment in the
+file. A monitor subscribes by sending `hello <APIKEY>`;
 any request with a wrong or missing key is ignored with no reply, so the key
 cannot be found by probing.
 
 Sessions are kept alive by the client: after `hello`, it should send
-`ping <APIKEY>` about every 30 seconds. A connection that goes 120 seconds
+`ping <APIKEY>` about every 30 seconds. Each valid `ping` is answered with
+`{"pong":true}`; a monitor that gets no answer has lost its session and
+should send `hello` again. A connection that goes 120 seconds
 without a valid `ping` (or `hello`) is dropped and must re-send `hello` to
 resume. Updates are sent only to the address that authenticated, and only that
 address, with the key, can end the session by sending `bye <APIKEY>`.
+
+The feed serves one monitor at a time: a `hello` with the key from another
+address takes the feed over from the monitor that had it.
 
 `BIND_IP` sets which address the feed listens on. The default `127.0.0.1`
 reaches only this machine, which suits a dashboard or monitor running locally

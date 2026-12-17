@@ -4,6 +4,7 @@
 //
 //  Created by Marius Petrescu (YO2LOJ) on 03/06/2019.
 //  Copyright © 2019 Marius Petrescu (YO2LOJ). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -65,12 +66,12 @@ class CG3Protocol : public CProtocol
 public:
     // constructor
     CG3Protocol() :
-        m_GwAddress(0u),
-        m_Modules("*"),
-        m_LastModTime(0),
         m_pPresenceThread(nullptr),
         m_pConfigThread(nullptr),
-        m_pIcmpThread(nullptr) {}
+        m_pIcmpThread(nullptr),
+        m_GwAddress(0u),
+        m_Modules("*"),
+        m_LastModTime(0) {}
     
     // destructor
     virtual ~CG3Protocol() {};

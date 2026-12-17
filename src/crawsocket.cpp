@@ -4,6 +4,7 @@
 //
 //  Created by Marius Petrescu (YO2LOJ) on 22/02/2020.
 //  Copyright © 2020 Marius Petrescu (YO2LOJ). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -53,7 +54,6 @@ CRawSocket::~CRawSocket()
 bool CRawSocket::Open(uint16 uiProto)
 {
     bool open = false;
-    int on = 1;
     
     // create socket
     m_Socket = socket(AF_INET,SOCK_RAW,uiProto);

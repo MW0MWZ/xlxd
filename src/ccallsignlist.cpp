@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 30/12/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -50,12 +51,19 @@ bool CCallsignList::LoadFromFile(const char *filename)
     std::ifstream file (filename);
     if ( file.is_open() )
     {
-        Lock();
+        // the file time is read before the content, so a change made while
+        // we read is seen as a change at the next check
+        time_t modTime;
+        ::memset(&modTime, 0, sizeof(time_t));
+        m_Filename = filename;
+        GetLastModTime(&modTime);
 
-        // empty list
-        clear();
-        // fill with file content
-        while ( file.getline(sz, sizeof(sz)).good()  )
+        // The new list is built aside and swapped in complete, so the list
+        // in use is never a half-loaded one.
+        std::vector<CCallsignListItem> items;
+
+        // fill with file content, a last line with no line end included
+        while ( file.getline(sz, sizeof(sz)) )
         {
             // remove leading & trailing spaces
             char *szt = TrimWhiteSpaces(sz);
@@ -75,20 +83,17 @@ bool CCallsignList::LoadFromFile(const char *filename)
                         szt = szStar;
                     }
                     // and add to list
-                    push_back(CCallsignListItem(callsign, CIp(), szt));
+                    items.push_back(CCallsignListItem(callsign, CIp(), szt));
                 }
             }
         }
         // close file
         file.close();
 
-        // keep file path
-        m_Filename = filename;
-
-        // update time
-        GetLastModTime(&m_LastModTime);
-
-        // and done
+        // swap the new list in, and keep the file time
+        Lock();
+        swap(items);
+        m_LastModTime = modTime;
         Unlock();
         ok = true;
         std::cout << "Gatekeeper loaded " << size() << " lines from " << filename <<  std::endl;
@@ -131,7 +136,7 @@ bool CCallsignList::IsCallsignListedWithWildcard(const CCallsign &callsign) cons
 {
     bool listed = false;
 
-    for ( int i =  0; (i < size()) && !listed; i++ )
+    for ( int i =  0; ((size_t)i < size()) && !listed; i++ )
     {
         listed = (data()[i]).HasSameCallsignWithWildcard(callsign);
     }
@@ -143,7 +148,7 @@ bool CCallsignList::IsCallsignListedWithWildcard(const CCallsign &callsign, char
 {
     bool listed = false;
     
-    for ( int i =  0; (i < size()) && !listed; i++ )
+    for ( int i =  0; ((size_t)i < size()) && !listed; i++ )
     {
         const CCallsignListItem *item = &(data()[i]);
         listed = (item->HasSameCallsignWithWildcard(callsign) &&
@@ -158,7 +163,7 @@ bool CCallsignList::IsCallsignListed(const CCallsign &callsign, char module) con
 {
     bool listed = false;
     
-    for ( int i =  0; (i < size()) && !listed; i++ )
+    for ( int i =  0; ((size_t)i < size()) && !listed; i++ )
     {
         const CCallsignListItem *item = &(data()[i]);
         listed = (item->HasSameCallsign(callsign) && item->HasModuleListed(module));
@@ -172,7 +177,7 @@ bool CCallsignList::IsCallsignListed(const CCallsign &callsign, char *modules) c
 {
     bool listed = false;
     
-    for ( int i =  0; (i < size()) && !listed; i++ )
+    for ( int i =  0; ((size_t)i < size()) && !listed; i++ )
     {
         const CCallsignListItem *item = &(data()[i]);
         listed = (item->HasSameCallsign(callsign) && item->CheckListedModules(modules));
@@ -190,7 +195,7 @@ CCallsignListItem *CCallsignList::FindListItem(const CCallsign &Callsign)
     CCallsignListItem *item = NULL;
     
     // find client
-    for ( int i = 0; (i < size()) && (item == NULL); i++ )
+    for ( int i = 0; ((size_t)i < size()) && (item == NULL); i++ )
     {
         if ( (data()[i]).GetCallsign().HasSameCallsign(Callsign) )
         {

@@ -4,6 +4,7 @@
 //
 //  Created by Marius Petrescu (YO2LOJ) on 22/02/2020.
 //  Copyright © 2020 Marius Petrescu (YO2LOJ). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -47,7 +48,6 @@ int CUdpMsgSocket::Receive(CBuffer *Buffer, CIp *Ip, int timeout)
 {
     struct sockaddr_in Sin;
     fd_set FdSet;
-    unsigned int uiFromLen = sizeof(struct sockaddr_in);
     int iRecvLen = -1;
     struct timeval tv;
 

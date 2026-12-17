@@ -890,7 +890,7 @@ void CNxdnProtocol::HandlePeerLinks(void)
     std::vector<NxdnPeerInfo> gkPeers;
     {
         CPeerCallsignList *list = g_GateKeeper.GetPeerList();
-        for ( int i = 0; i < list->size(); i++ )
+        for ( int i = 0; (size_t)i < list->size(); i++ )
         {
             CCallsignListItem *item = &((list->data())[i]);
             if ( IsNxdnPeerCallsign(item->GetCallsign()) )
@@ -973,7 +973,7 @@ void CNxdnProtocol::HandlePeerKeepalives(void)
     std::vector<std::pair<CCallsign, uint16_t>> peerPortByName;
     {
         CPeerCallsignList *list = g_GateKeeper.GetPeerList();
-        for ( int i = 0; i < list->size(); i++ )
+        for ( int i = 0; (size_t)i < list->size(); i++ )
         {
             CCallsignListItem *item = &((list->data())[i]);
             if ( IsNxdnPeerCallsign(item->GetCallsign()) && item->GetPort() != 0 )
@@ -1140,7 +1140,7 @@ CCallsignListItem *CNxdnProtocol::FindNxdnPeerByIp(CPeerCallsignList *list, cons
     // Briefly: if the interlink entry declares an explicit port, match
     // (address, port); otherwise fall back to address-only for backward
     // compatibility with single-peer-per-IP configurations.
-    for ( int i = 0; i < list->size(); i++ )
+    for ( int i = 0; (size_t)i < list->size(); i++ )
     {
         CCallsignListItem *item = &((list->data())[i]);
 

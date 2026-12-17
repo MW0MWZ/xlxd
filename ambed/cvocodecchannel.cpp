@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 23/04/2017.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of ambed.
@@ -238,11 +239,12 @@ void CVocodecChannel::EnableCodec2(bool bEnable)
 {
     if (bEnable && !m_bCodec2Enabled)
     {
-        // Enable Codec2 encoding with async thread
-        if (m_pCodec2 == NULL)
-        {
-            m_pCodec2 = new CCodec2(true);  // true = 3200bps mode (8 bytes per 20ms)
-        }
+        // Enable Codec2 encoding with async thread.
+        // Each stream gets a new encoder, so nothing carries over from
+        // the last stream this channel handled. The encoder thread is
+        // not running at this point.
+        delete m_pCodec2;
+        m_pCodec2 = new CCodec2(true);  // true = 3200bps mode (8 bytes per 20ms)
 
         // Start the async encoder thread
         m_bCodec2StopThread = false;
@@ -315,11 +317,10 @@ void CVocodecChannel::EnableImbe(bool bEnable)
 {
     if (bEnable && !m_bImbeEnabled)
     {
-        // Enable IMBE encoding with async thread
-        if (m_pImbe == NULL)
-        {
-            m_pImbe = new imbe_vocoder();
-        }
+        // Enable IMBE encoding with async thread.
+        // Each stream gets a new encoder, as for Codec2 above.
+        delete m_pImbe;
+        m_pImbe = new imbe_vocoder();
 
         // Start the async encoder thread
         m_bImbeStopThread = false;

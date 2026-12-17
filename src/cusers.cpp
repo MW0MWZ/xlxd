@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 13/11/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -69,7 +70,7 @@ void CUsers::Hearing(const CCallsign &my, const CCallsign &rpt1, const CCallsign
     
     // first check if we have this user listed yet
     bool found = false;
-    for ( int i = 0; (i < m_Users.size()) && !found; i++ )
+    for ( int i = 0; ((size_t)i < m_Users.size()) && !found; i++ )
     {
         found = (m_Users[i] == heard);
         if ( found )

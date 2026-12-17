@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 01/11/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -43,7 +44,7 @@
 
 CProtocols::CProtocols()
 {
-    for ( int i = 0; i < m_Protocols.size(); i++ )
+    for ( int i = 0; (size_t)i < m_Protocols.size(); i++ )
     {
         m_Protocols[i] = NULL;
     }
@@ -56,7 +57,7 @@ CProtocols::~CProtocols()
 {
     m_Mutex.lock();
     {
-        for ( int i = 0; i < m_Protocols.size(); i++ )
+        for ( int i = 0; (size_t)i < m_Protocols.size(); i++ )
         {
            delete m_Protocols[i];
         }
@@ -143,7 +144,7 @@ void CProtocols::Close(void)
 {
     m_Mutex.lock();
     {
-        for ( int i = 0; i < m_Protocols.size(); i++ )
+        for ( int i = 0; (size_t)i < m_Protocols.size(); i++ )
         {
             m_Protocols[i]->Close();
         }

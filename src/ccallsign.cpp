@@ -185,15 +185,15 @@ void CCallsign::SetCallsign(const uint8 *buffer, int len, bool UpdateDmrid)
     // set callsign
     ::memset(m_Callsign, ' ', sizeof(m_Callsign));
     m_Module = ' ';
-    ::memcpy(m_Callsign, buffer, MIN(len, sizeof(m_Callsign)-1));
-    for ( int i = 0; i < sizeof(m_Callsign); i++ )
+    ::memcpy(m_Callsign, buffer, MIN((size_t)len, sizeof(m_Callsign)-1));
+    for ( int i = 0; (size_t)i < sizeof(m_Callsign); i++ )
     {
         if ( m_Callsign[i] == 0 )
         {
             m_Callsign[i] = ' ';
         }
     }
-    if ( (len >= sizeof(m_Callsign)) && ((char)buffer[sizeof(m_Callsign)-1] != 0) )
+    if ( ((size_t)len >= sizeof(m_Callsign)) && ((char)buffer[sizeof(m_Callsign)-1] != 0) )
     {
         m_Module = (char)buffer[sizeof(m_Callsign)-1];
     }
@@ -218,7 +218,7 @@ void CCallsign::SetYsfCallsign(const char *sz)
     m_uiDmrid = 0;
 
     // set callsign
-    for ( i = 0; (i < sizeof(m_Callsign)) && (sz[i] != '/') && (sz[i] != '-') && (sz[i] != 0x00); i++ )
+    for ( i = 0; ((size_t)i < sizeof(m_Callsign)) && (sz[i] != '/') && (sz[i] != '-') && (sz[i] != 0x00); i++ )
     {
         m_Callsign[i] = sz[i];
     }
@@ -227,7 +227,7 @@ void CCallsign::SetYsfCallsign(const char *sz)
     {
         i++;
         int j =  0;
-        for ( ; (i < YSF_CALLSIGN_LENGTH) && (j < sizeof(m_Suffix)); i++ )
+        for ( ; ((unsigned int)i < YSF_CALLSIGN_LENGTH) && ((size_t)j < sizeof(m_Suffix)); i++ )
         {
             m_Suffix[j++] = sz[i];
         }
@@ -319,7 +319,7 @@ void CCallsign::SetSuffix(const char *sz)
 
 void CCallsign::SetSuffix(const uint8 *buffer, int len)
 {
-    len = MIN(len, sizeof(m_Suffix));
+    len = MIN((size_t)len, sizeof(m_Suffix));
     ::memset(m_Suffix, ' ', sizeof(m_Suffix));
     ::memcpy(m_Suffix, buffer, len);
 }
@@ -329,9 +329,9 @@ void CCallsign::SetSuffix(const uint8 *buffer, int len)
 
 void CCallsign::PatchCallsign(int off, const uint8 *patch, int len)
 {
-    if ( off < sizeof(m_Callsign) )
+    if ( (size_t)off < sizeof(m_Callsign) )
     {
-        ::memcpy(m_Callsign, patch, MIN(len, sizeof(m_Callsign) - off));
+        ::memcpy(m_Callsign, patch, MIN((size_t)len, sizeof(m_Callsign) - off));
     }
 }
 
@@ -366,7 +366,7 @@ void CCallsign::JsonSafe(char *sz)
 void CCallsign::GetCallsignString(char *sz) const
 {
     int i;
-    for ( i = 0; (i < sizeof(m_Callsign)) && (m_Callsign[i] != ' '); i++ )
+    for ( i = 0; ((size_t)i < sizeof(m_Callsign)) && (m_Callsign[i] != ' '); i++ )
     {
         sz[i] = m_Callsign[i];
     }
@@ -391,7 +391,7 @@ bool CCallsign::HasSameCallsignWithWildcard(const CCallsign &callsign) const
     bool same = true;
     bool done = false;
     
-    for ( int i = 0; (i < sizeof(m_Callsign)) && same && !done; i++ )
+    for ( int i = 0; ((size_t)i < sizeof(m_Callsign)) && same && !done; i++ )
     {
         if ( !(done = ((m_Callsign[i] == '*') || (callsign[i] == '*'))) )
         {
@@ -446,7 +446,7 @@ CCallsign::operator const char *() const
     if ( HasSuffix() )
     {
         ::strcat(sz, " / ");
-        ::strncat(sz, m_Suffix, sizeof(m_Suffix));
+        ::strncat(sz, m_Suffix, CALLSUFFIX_LEN);
     }  
       
     // done

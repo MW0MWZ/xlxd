@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 01/11/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -138,6 +139,8 @@ protected:
     
     // keepalive helpers
     virtual void HandleKeepalives(void) {}
+    void RunKeepalives(void);
+    bool IsLinkRevoked(const CClient *);
 
     // syntax helper
     bool IsNumber(char) const;
@@ -157,6 +160,13 @@ protected:
     
     // queue
     CPacketQueue    m_Queue;
+
+    // re-check of linked clients after a reload of the white or black list,
+    // see IsLinkRevoked(). Only used by the thread that runs the keepalives.
+    uint32          m_uiListsChecked;    // generation the clients were last checked against
+    uint32          m_uiListsCurrent;    // generation at the start of this pass
+    bool            m_bListsRecheck;     // this pass re-checks the clients
+    bool            m_bListsRecheckAgain;// a client could not be unlinked yet
     
     // threads
     std::atomic<bool> m_bStopThread;     // RX thread stop (also used by legacy single-thread)

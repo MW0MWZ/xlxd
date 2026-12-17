@@ -43,6 +43,7 @@ public:
     CCallsign();
     CCallsign(const char *, uint32 = 0);
     CCallsign(const CCallsign &);
+    CCallsign &operator =(const CCallsign &) = default;
     
     // destructor
     virtual ~CCallsign() {};

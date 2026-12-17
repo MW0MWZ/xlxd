@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 15/04/2017.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of ambed.
@@ -99,7 +100,7 @@ void CController::Close(void)
     m_pThread = NULL;
 
     // Close all streams now that the controller thread is stopped
-    for ( int i = 0; i < m_Streams.size(); i++ )
+    for ( int i = 0; (size_t)i < m_Streams.size(); i++ )
     {
         delete m_Streams[i];
     }
@@ -186,7 +187,7 @@ void CController::Task(void)
         // any inactive streams?
         Lock();
         {
-            for ( int i = 0; (i < m_Streams.size()) && !timeout; i++ )
+            for ( int i = 0; ((size_t)i < m_Streams.size()) && !timeout; i++ )
             {
                 if ( !(m_Streams[i]->IsActive()) )
                 {
@@ -272,7 +273,7 @@ void CController::CloseStream(CStream *stream)
     CStream *found = NULL;
     Lock();
     {
-        for ( int i = 0; i < m_Streams.size(); i++ )
+        for ( int i = 0; (size_t)i < m_Streams.size(); i++ )
         {
             if ( m_Streams[i] == stream )
             {
@@ -297,7 +298,7 @@ void CController::CloseStream(uint16 StreamId)
     CStream *found = NULL;
     Lock();
     {
-        for ( int i = 0; i < m_Streams.size(); i++ )
+        for ( int i = 0; (size_t)i < m_Streams.size(); i++ )
         {
             if ( m_Streams[i]->GetId() == StreamId )
             {

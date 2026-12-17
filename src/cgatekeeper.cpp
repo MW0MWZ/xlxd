@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 07/11/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -39,6 +40,7 @@ CGateKeeper::CGateKeeper()
 {
     m_bStopThread = false;
     m_pThread = NULL;
+    m_uiListsGeneration = 0;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////
@@ -226,6 +228,14 @@ bool CGateKeeper::MayTransmit(const CCallsign &callsign, const CIp &ip, int prot
     return ok;
 }
 
+// Re-check of a client that is already linked, against the white and black
+// lists as they are now. Silent, and the lists only: a loop detection
+// penalty does not unlink anybody.
+bool CGateKeeper::MayStayLinked(const CCallsign &callsign, const CIp &ip) const
+{
+    return IsNodeListedOk(callsign, ip);
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////
 // thread
 
@@ -237,13 +247,17 @@ void CGateKeeper::Thread(CGateKeeper *This)
         CTimePoint::TaskSleepFor(30000);
 
         // have lists files changed ?
+        // a reload of either list has the protocols re-check their linked
+        // clients, see CProtocol::IsLinkRevoked()
         if ( This->m_NodeWhiteList.NeedReload() )
         {
             This->m_NodeWhiteList.ReloadFromFile();
+            This->m_uiListsGeneration++;
         }
         if ( This->m_NodeBlackList.NeedReload() )
         {
             This->m_NodeBlackList.ReloadFromFile();
+            This->m_uiListsGeneration++;
         }
         if ( This->m_PeerList.NeedReload() )
         {
@@ -276,7 +290,7 @@ void CGateKeeper::Thread(CGateKeeper *This)
 ////////////////////////////////////////////////////////////////////////////////////////
 // operation helpers
 
-bool CGateKeeper::IsNodeListedOk(const CCallsign &callsign, const CIp &ip, char module) const
+bool CGateKeeper::IsNodeListedOk(const CCallsign &callsign, const CIp &, char module) const
 {
     bool ok = true;
     bool whitelisted = false;
@@ -306,9 +320,12 @@ bool CGateKeeper::IsNodeListedOk(const CCallsign &callsign, const CIp &ip, char 
         // DVRef.com / RefCheck.radio validator callsigns (used to
         // verify reflector status). note: D-Star callsigns are 7 chars
         // + module, so "DVREFCHK" arrives as callsign "DVREFCH".
-        if ( ok && !whitelisted && !IsValidatorCallsign(callsign) )
+        // the digit is tested first: it is cheap and nearly always
+        // there, and the validator test builds callsigns, which takes the
+        // DMR ID directory lock.
+        if ( ok && !whitelisted && !callsign.HasNumber() )
         {
-            ok &= callsign.HasNumber();
+            ok = IsValidatorCallsign(callsign);
         }
     }
 
@@ -334,7 +351,7 @@ bool CGateKeeper::IsValidatorCallsign(const CCallsign &callsign) const
     return false;
 }
 
-bool CGateKeeper::IsPeerListedOk(const CCallsign &callsign, const CIp &ip, char module) const
+bool CGateKeeper::IsPeerListedOk(const CCallsign &callsign, const CIp &, char module) const
 {
     bool ok = true;
     
@@ -356,7 +373,7 @@ bool CGateKeeper::IsPeerListedOk(const CCallsign &callsign, const CIp &ip, char 
     return ok;
 }
 
-bool CGateKeeper::IsPeerListedOk(const CCallsign &callsign, const CIp &ip, char *modules) const
+bool CGateKeeper::IsPeerListedOk(const CCallsign &callsign, const CIp &, char *modules) const
 {
     bool ok = true;
 

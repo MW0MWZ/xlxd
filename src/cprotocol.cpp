@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 01/11/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -30,6 +31,7 @@
 #include "cprotocol.h"
 #include "cclients.h"
 #include "creflector.h"
+#include "cgatekeeper.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////
 // thread join helper
@@ -83,6 +85,10 @@ CProtocol::CProtocol()
     m_bStopTxThread = false;
     m_pThread = NULL;
     m_pTxThread = NULL;
+    m_uiListsChecked = 0;
+    m_uiListsCurrent = 0;
+    m_bListsRecheck = false;
+    m_bListsRecheckAgain = false;
     m_Streams.reserve(NB_OF_MODULES);
 }
 
@@ -283,7 +289,7 @@ void CProtocol::OnDvLastFramePacketIn(CDvLastFramePacket *Frame, const CIp *Ip)
 
         // remove from our local stream cache to prevent stale entries
         // that could cause false Tickle matches on future streams
-        for ( int i = 0; i < m_Streams.size(); i++ )
+        for ( int i = 0; (size_t)i < m_Streams.size(); i++ )
         {
             if ( m_Streams[i] == stream )
             {
@@ -314,7 +320,7 @@ CPacketStream *CProtocol::GetStream(uint16 uiStreamId, const CIp *Ip)
     CPacketStream *stream = NULL;
 
     // find if we have a stream with same streamid in our cache
-    for ( int i = 0; (i < m_Streams.size()) && (stream == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Streams.size()) && (stream == NULL); i++ )
     {
         if ( m_Streams[i]->GetStreamId() == uiStreamId )
         {
@@ -390,7 +396,7 @@ uint16 CProtocol::AllocateGlobalStreamIdNonce(void)
 
 void CProtocol::CheckStreamsTimeout(void)
 {
-    for ( int i = 0; i < m_Streams.size(); i++ )
+    for ( int i = 0; (size_t)i < m_Streams.size(); i++ )
     {
         // time out ?
         m_Streams[i]->Lock();
@@ -423,6 +429,47 @@ void CProtocol::HandleQueue(void)
         m_Queue.pop();
     }
     m_Queue.Unlock();
+}
+
+////////////////////////////////////////////////////////////////////////////////////////
+// keepalive helpers
+
+// A keepalive pass. The white and black lists are reloaded while xlxd runs,
+// so after a reload the pass also re-checks every linked client against
+// them, see IsLinkRevoked(). The re-check is repeated on the following
+// passes for as long as a client that has to go is still transmitting.
+void CProtocol::RunKeepalives(void)
+{
+    m_uiListsCurrent = g_GateKeeper.GetListsGeneration();
+    m_bListsRecheck = (m_uiListsCurrent != m_uiListsChecked);
+    m_bListsRecheckAgain = false;
+
+    HandleKeepalives();
+
+    if ( m_bListsRecheck && !m_bListsRecheckAgain )
+    {
+        m_uiListsChecked = m_uiListsCurrent;
+    }
+}
+
+// True when a linked client is no longer allowed by the white and black
+// lists and can be unlinked now. Called from HandleKeepalives() for every
+// client, with the clients list locked. Peer clients are not subject to the
+// lists. A client that is transmitting cannot be removed, so it is left for
+// a later pass, once its stream has ended.
+bool CProtocol::IsLinkRevoked(const CClient *client)
+{
+    if ( !m_bListsRecheck || client->IsPeer() ||
+         g_GateKeeper.MayStayLinked(client->GetCallsign(), client->GetIp()) )
+    {
+        return false;
+    }
+    if ( client->IsAMaster() )
+    {
+        m_bListsRecheckAgain = true;
+        return false;
+    }
+    return true;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////

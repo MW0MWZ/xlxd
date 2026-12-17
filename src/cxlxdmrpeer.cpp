@@ -40,7 +40,7 @@ CXlxDmrPeer::CXlxDmrPeer(const CCallsign &callsign, const CIp &ip, char *modules
     //std::cout << "Adding XLX DMR peer" << std::endl;
 
     // and construct all xlx clients
-    for ( int i = 0; i < ::strlen(modules); i++ )
+    for ( int i = 0; (size_t)i < ::strlen(modules); i++ )
     {
         // create
         CXlxDmrClient *client = new CXlxDmrClient(callsign, ip, modules[i]);
@@ -52,7 +52,7 @@ CXlxDmrPeer::CXlxDmrPeer(const CCallsign &callsign, const CIp &ip, char *modules
 CXlxDmrPeer::CXlxDmrPeer(const CXlxDmrPeer &peer)
 : CPeer(peer)
 {
-    for ( int i = 0; i < peer.m_Clients.size(); i++ )
+    for ( int i = 0; (size_t)i < peer.m_Clients.size(); i++ )
     {
         CXlxDmrClient *client = new CXlxDmrClient((const CXlxDmrClient &)*(peer.m_Clients[i]));
         // grow vector capacity if needed

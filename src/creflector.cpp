@@ -958,8 +958,10 @@ void CReflector::JsonReportThread(CReflector *This)
             {
                 // Verbs, all authenticated: "hello <key>" subscribes and dumps
                 // the tables, "ping <key>" is the keepalive that refreshes the
-                // session without re-dumping, "bye <key>" ends it. A wrong or missing
-                // key gets no reply at all, so the feed cannot be fuzzed for it.
+                // session without re-dumping and is answered with a pong
+                // object, "bye <key>" ends it. A wrong or missing key gets no
+                // reply at all, so the feed cannot be fuzzed for it.
+                // There is one subscriber: a new "hello" replaces the last.
                 if ( (Buffer.size() >= 6) && (Buffer.Compare((uint8 *)"hello ", 6) == 0) )
                 {
                     if ( JsonAuthed(Buffer, 6, apikey) )
@@ -1006,6 +1008,11 @@ void CReflector::JsonReportThread(CReflector *This)
                     if ( bOn && (Ip == ClientIp) && JsonAuthed(Buffer, 5, apikey) )
                     {
                         LastSeen = JsonNow();
+
+                        // the reply tells the monitor its session is alive;
+                        // with none, it has to send "hello" again
+                        CBuffer pong((uint8 *)"{\"pong\":true}", 13);
+                        Socket.Send(pong, ClientIp);
                     }
                 }
                 else if ( (Buffer.size() >= 4) && (Buffer.Compare((uint8 *)"bye ", 4) == 0) )
@@ -1213,7 +1220,7 @@ void CReflector::ReleaseStreamOwner(CClient *client)
     // Must be called BEFORE deleting the client object to prevent
     // dangling pointer dereference in CloseStream/RouterThread.
     // Caller must hold the Clients lock.
-    for ( int i = 0; i < m_Streams.size(); i++ )
+    for ( int i = 0; (size_t)i < m_Streams.size(); i++ )
     {
         m_Streams[i].Lock();
         if ( m_Streams[i].GetOwnerClient() == client )
@@ -1228,7 +1235,7 @@ void CReflector::ReleaseStreamOwner(CClient *client)
 bool CReflector::IsStreamOpen(const CDvHeaderPacket *DvHeader)
 {
     bool open = false;
-    for ( int i = 0; (i < m_Streams.size()) && !open; i++  )
+    for ( int i = 0; ((size_t)i < m_Streams.size()) && !open; i++  )
     {
         open =  ( (m_Streams[i].GetStreamId() == DvHeader->GetStreamId()) &&
                   (m_Streams[i].IsOpen()));
@@ -1239,7 +1246,7 @@ bool CReflector::IsStreamOpen(const CDvHeaderPacket *DvHeader)
 char CReflector::GetStreamModule(CPacketStream *stream)
 {
     char module = ' ';
-    for ( int i = 0; (i < m_Streams.size()) && (module == ' '); i++ )
+    for ( int i = 0; ((size_t)i < m_Streams.size()) && (module == ' '); i++ )
     {
         if ( &(m_Streams[i]) == stream )
         {

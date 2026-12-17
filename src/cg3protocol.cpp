@@ -4,6 +4,7 @@
 //
 //  Created by Marius Petrescu (YO2LOJ) on 03/06/2019.
 //  Copyright © 2019 Marius Petrescu (YO2LOJ). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -413,8 +414,6 @@ void CG3Protocol::Task(void)
     CBuffer             Buffer;
     CIp                 Ip;
     CCallsign           Callsign;
-    char                ToLinkModule;
-    int                 ProtRev;
     CDvHeaderPacket     *Header;
     CDvFramePacket      *Frame;
     CDvLastFramePacket  *LastFrame;

@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 20/05/2018.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -392,7 +393,7 @@ void CYsfProtocol::TxTask(void)
 
     if ( m_LastKeepaliveTime.DurationSinceNow() > YSF_KEEPALIVE_PERIOD )
     {
-        HandleKeepalives();
+        RunKeepalives();
         m_LastKeepaliveTime.Now();
     }
 
@@ -776,7 +777,7 @@ void CYsfProtocol::HandleQueue(void)
             // update local stream cache or send quintuplet when needed
             uint8 sid = packet->GetYsfPacketSubId();
 
-            if ( (sid >= 0) && (sid <= 4) )
+            if ( sid <= 4 )
             {
                 m_StreamsCache[iModId].m_dvFrames[sid] = CDvFramePacket((const CDvFramePacket &)*packet);
                 m_StreamsCache[iModId].m_uiLastSubid = sid + 1;
@@ -827,6 +828,7 @@ void CYsfProtocol::HandleKeepalives(void)
     // iterate on clients, collect stale ones for removal
     // (RemoveClient erases from vector, invalidating FindNextClient iterator)
     std::vector<CClient *> toRemoveClients;
+    std::vector<CClient *> toRevokeClients;
     CClients *clients = g_Reflector.GetClients();
     int index = -1;
     CClient *client = NULL;
@@ -837,8 +839,14 @@ void CYsfProtocol::HandleKeepalives(void)
         {
             continue;
         }
+        // no longer allowed by the white and black lists ?
+        if ( IsLinkRevoked(client) )
+        {
+            // collect for removal
+            toRevokeClients.push_back(client);
+        }
         // is this client busy ?
-        if ( client->IsAMaster() )
+        else if ( client->IsAMaster() )
         {
             // yes, just tickle it
             client->Alive();
@@ -849,6 +857,11 @@ void CYsfProtocol::HandleKeepalives(void)
             // no, collect for removal
             toRemoveClients.push_back(client);
         }
+    }
+    for ( size_t i = 0; i < toRevokeClients.size(); i++ )
+    {
+        std::cout << "YSF client " << toRevokeClients[i]->GetCallsign() << " unlinked, no longer allowed by the access lists" << std::endl;
+        clients->RemoveClient(toRevokeClients[i]);
     }
     for ( size_t i = 0; i < toRemoveClients.size(); i++ )
     {
@@ -920,16 +933,6 @@ bool CYsfProtocol::IsValidDvHeaderPacket(const CIp &Ip, const CYSFFICH &Fich, co
             csMY.SetYsfCallsign(sz);
             ::memcpy(sz, &(Buffer.data()[4]), YSF_CALLSIGN_LENGTH);
             sz[YSF_CALLSIGN_LENGTH] = 0;
-            // Get the module this peer is linked to
-            CPeers *peers = g_Reflector.GetPeers();
-            CPeer *peer = peers->FindPeerByIpPort(Ip, PROTOCOL_YSF);
-            char ysfModule = ' ';
-            if ( peer != NULL && peer->GetNbClients() > 0 )
-            {
-                ysfModule = peer->GetClient(0)->GetReflectorModule();
-            }
-            g_Reflector.ReleasePeers();
-
             // RPT1 uses caller's callsign + 'B' — D-Star hotspot convention.
             // See cnxdnprotocol.cpp for the rationale.
             CCallsign rpt1 = csMY;
@@ -1040,7 +1043,7 @@ bool CYsfProtocol::IsValidDvFramePacket(const CIp &Ip, const CYSFFICH &Fich, con
     return valid;
 }
 
-bool CYsfProtocol::IsValidDvLastFramePacket(const CIp &Ip, const CYSFFICH &Fich, const CBuffer &Buffer, CDvFramePacket **frames)
+bool CYsfProtocol::IsValidDvLastFramePacket(const CIp &Ip, const CYSFFICH &Fich, const CBuffer &, CDvFramePacket **frames)
 {
     bool valid = false;
     frames[0] = NULL;
@@ -2151,7 +2154,7 @@ CCallsignListItem *CYsfProtocol::FindYsfPeerByIp(CPeerCallsignList *list, const 
     //
     // m_uiPort is host byte order (set via atoi at parse time); CIp::GetPort
     // returns sin_port in network byte order — hence htons() at compare.
-    for ( int i = 0; i < list->size(); i++ )
+    for ( int i = 0; (size_t)i < list->size(); i++ )
     {
         CCallsignListItem *item = &((list->data())[i]);
 

@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 02/11/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -145,7 +146,7 @@ void CBuffer::ReplaceAt(int i, uint32 ui)
 
 void CBuffer::ReplaceAt(int i, const uint8 *ptr, int len)
 {
-    if ( size() < (i+len) )
+    if ( size() < (size_t)(i+len) )
     {
         resize(i+len);
     }
@@ -158,7 +159,7 @@ void CBuffer::ReplaceAt(int i, const uint8 *ptr, int len)
 int CBuffer::Compare(const uint8 *buffer, int len) const
 {
     int result = -1;
-    if ( size() >= len )
+    if ( size() >= (size_t)len )
     {
         result = ::memcmp(data(), buffer, len);
     }
@@ -168,7 +169,7 @@ int CBuffer::Compare(const uint8 *buffer, int len) const
 int CBuffer::Compare(const uint8 *buffer, int off, int len) const
 {
     int result = -1;
-    if ( size() >= (off+len) )
+    if ( size() >= (size_t)(off+len) )
     {
         result = ::memcmp(&(data()[off]), buffer, len);
     }
@@ -208,13 +209,13 @@ CBuffer::operator const char *() const
 void CBuffer::DebugDump(std::ofstream &debugout) const
 {
     // dump an hex line
-    for ( int i = 0; i < size(); i++ )
+    for ( int i = 0; (size_t)i < size(); i++ )
     {
         char sz[16];
         //sprintf(sz, "%02X", data()[i]);
         sprintf(sz, "0x%02X", data()[i]);
         debugout << sz;
-        if ( i == size()-1 )
+        if ( (size_t)i == size()-1 )
         {
             debugout << std::endl;
         }
@@ -228,7 +229,7 @@ void CBuffer::DebugDump(std::ofstream &debugout) const
 void CBuffer::DebugDumpAscii(std::ofstream &debugout) const
 {
     // dump an ascii line
-    for ( int i = 0; i < size(); i++ )
+    for ( int i = 0; (size_t)i < size(); i++ )
     {
         char c = data()[i];
         if ( isascii(c) )
@@ -239,7 +240,7 @@ void CBuffer::DebugDumpAscii(std::ofstream &debugout) const
         {
             debugout << '.';
         }
-        if ( i == size()-1 )
+        if ( (size_t)i == size()-1 )
         {
             debugout << std::endl;
         }

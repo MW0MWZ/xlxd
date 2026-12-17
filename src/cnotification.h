@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc on 05/12/2015.
 //  Copyright © 2015 Jean-Luc. All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -47,6 +48,7 @@ public:
     // constructor
     CNotification();
     CNotification(const CNotification &);
+    CNotification &operator =(const CNotification &) = default;
     CNotification(int);
     CNotification(int, const CCallsign &);
     

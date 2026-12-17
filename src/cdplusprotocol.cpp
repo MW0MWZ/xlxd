@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 01/11/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -537,7 +538,7 @@ void CDplusProtocol::TxTask(void)
     // keep client alive
     if ( m_LastKeepaliveTime.DurationSinceNow() > DPLUS_KEEPALIVE_PERIOD )
     {
-        HandleKeepalives();
+        RunKeepalives();
         m_LastKeepaliveTime.Now();
     }
 
@@ -1027,8 +1028,20 @@ void CDplusProtocol::HandleKeepalives(void)
     std::vector<CClient *> toRemove;
     while ( (client = clients->FindNextClient(PROTOCOL_DPLUS, &index)) != NULL )
     {
+        // no longer allowed by the white and black lists ?
+        if ( IsLinkRevoked(client) )
+        {
+            // disconnect
+            CBuffer disconnect;
+            EncodeDisconnectPacket(&disconnect);
+            m_Socket.Send(disconnect, client->GetIp());
+
+            // collect for removal after loop
+            std::cout << "DPlus client " << client->GetCallsign() << " unlinked, no longer allowed by the access lists" << std::endl;
+            toRemove.push_back(client);
+        }
         // check if it's time to send keepalive to this client
-        if ( client->IsKeepaliveDue() )
+        else if ( client->IsKeepaliveDue() )
         {
             // send keepalive
             m_Socket.Send(keepalive, client->GetIp());
@@ -1379,7 +1392,7 @@ CCallsignListItem *CDplusProtocol::FindRefPeerByIp(CPeerCallsignList *list, cons
 {
     CCallsignListItem *item = NULL;
 
-    for ( int i = 0; i < list->size(); i++ )
+    for ( int i = 0; (size_t)i < list->size(); i++ )
     {
         CCallsignListItem *listItem = &(list->data()[i]);
         if ( IsRefPeerCallsign(listItem->GetCallsign()) &&

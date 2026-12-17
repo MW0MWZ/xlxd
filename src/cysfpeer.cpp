@@ -59,7 +59,7 @@ CYsfPeer::CYsfPeer(const CYsfPeer &peer)
 {
     m_uiYsfId = peer.m_uiYsfId;
 
-    for ( int i = 0; i < peer.m_Clients.size(); i++ )
+    for ( int i = 0; (size_t)i < peer.m_Clients.size(); i++ )
     {
         CYsfPeerClient *client = new CYsfPeerClient((const CYsfPeerClient &)*(peer.m_Clients[i]));
         // grow vector capacity if needed

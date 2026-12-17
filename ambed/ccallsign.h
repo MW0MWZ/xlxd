@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 31/10/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -41,6 +42,7 @@ public:
     CCallsign();
     CCallsign(const char *);
     CCallsign(const CCallsign &);
+    CCallsign &operator =(const CCallsign &) = default;
     
     // destructor
     virtual ~CCallsign() {};

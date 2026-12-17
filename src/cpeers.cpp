@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 10/12/2016.
 //  Copyright © 2016 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -43,7 +44,7 @@ CPeers::~CPeers()
 {
     m_Mutex.lock();
     {
-        for ( int i = 0; i < m_Peers.size(); i++ )
+        for ( int i = 0; (size_t)i < m_Peers.size(); i++ )
         {
             delete m_Peers[i];
         }
@@ -60,7 +61,7 @@ void CPeers::AddPeer(CPeer *peer)
 {
     // first check if peer already exists
     bool found = false;
-    for ( int i = 0; (i < m_Peers.size()) && !found; i++ )
+    for ( int i = 0; ((size_t)i < m_Peers.size()) && !found; i++ )
     {
         found = (*peer == *m_Peers[i]);
         // if found, just do nothing
@@ -127,7 +128,7 @@ void CPeers::RemovePeer(CPeer *peer)
 {
     // look for the client
     bool found = false;
-    for ( int i = 0; (i < m_Peers.size()) && !found; i++ )
+    for ( int i = 0; ((size_t)i < m_Peers.size()) && !found; i++ )
     {
         // compare objetc pointers
         if ( (m_Peers[i]) ==  peer )
@@ -165,7 +166,7 @@ void CPeers::RemovePeer(CPeer *peer)
 
 CPeer *CPeers::GetPeer(int i)
 {
-    if ( (i >= 0) && (i < m_Peers.size()) )
+    if ( (i >= 0) && ((size_t)i < m_Peers.size()) )
     {
         return m_Peers[i];
     }
@@ -189,7 +190,7 @@ CPeer *CPeers::FindPeer(const CIp &Ip, int Protocol)
     // For protocols where two peers can legitimately share an IP on
     // different listening ports (YSF/NXDN/P25), use FindPeerByIpPort()
     // instead.
-    for ( int i = 0; (i < m_Peers.size()) && (peer == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Peers.size()) && (peer == NULL); i++ )
     {
         if ( (m_Peers[i]->GetIp().GetAddr() == Ip.GetAddr())  && (m_Peers[i]->GetProtocol() == Protocol))
         {
@@ -211,7 +212,7 @@ CPeer *CPeers::FindPeerByIpPort(const CIp &Ip, int Protocol)
     // semantics guarantee inbound source-port == peer listening port.
     // CIp::operator== compares family + address + port — exactly the
     // full-endpoint match we want.
-    for ( int i = 0; (i < m_Peers.size()) && (peer == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Peers.size()) && (peer == NULL); i++ )
     {
         if ( (m_Peers[i]->GetIp() == Ip) && (m_Peers[i]->GetProtocol() == Protocol) )
         {
@@ -228,7 +229,7 @@ CPeer *CPeers::FindPeer(const CCallsign &Callsign, const CIp &Ip, int Protocol)
     CPeer *peer = NULL;
 
     // find peer by callsign and address (ignore port)
-    for ( int i = 0; (i < m_Peers.size()) && (peer == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Peers.size()) && (peer == NULL); i++ )
     {
         if ( m_Peers[i]->GetCallsign().HasSameCallsign(Callsign) &&
             (m_Peers[i]->GetIp().GetAddr() == Ip.GetAddr())  &&
@@ -247,7 +248,7 @@ CPeer *CPeers::FindPeer(const CCallsign &Callsign, int Protocol)
     CPeer *peer = NULL;
     
     // find peer
-    for ( int i = 0; (i < m_Peers.size()) && (peer == NULL); i++ )
+    for ( int i = 0; ((size_t)i < m_Peers.size()) && (peer == NULL); i++ )
     {
         if ( (m_Peers[i]->GetProtocol() == Protocol) &&
             m_Peers[i]->GetCallsign().HasSameCallsign(Callsign) )
@@ -270,7 +271,7 @@ CPeer *CPeers::FindNextPeer(int Protocol, int *index)
     
     // find next peer
     bool found = false;
-    for ( int i = *index+1; (i < m_Peers.size()) && !found; i++ )
+    for ( int i = *index+1; ((size_t)i < m_Peers.size()) && !found; i++ )
     {
         if ( m_Peers[i]->GetProtocol() == Protocol )
         {

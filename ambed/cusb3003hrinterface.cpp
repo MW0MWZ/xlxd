@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 30/10/2017.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of ambed.
@@ -42,15 +43,14 @@ CUsb3003HRInterface::CUsb3003HRInterface(uint32 uiVid, uint32 uiPid, const char 
 bool CUsb3003HRInterface::ResetDevice(void)
 {
     bool ok = false;
-    FT_STATUS ftStatus;
     int len;
     char rxpacket[100];
     
     //if the device is a USB-3003, it supports reset via UART break signal
     //printf("reset via uart break...\n");
-    ftStatus = FT_SetBreakOn( m_FtdiHandle );
+    FT_SetBreakOn( m_FtdiHandle );
     CTimePoint::TaskSleepFor(10);
-    ftStatus = FT_SetBreakOff( m_FtdiHandle );
+    FT_SetBreakOff( m_FtdiHandle );
     //CTimePoint::TaskSleepFor(10);
     
     len = FTDI_read_packet( m_FtdiHandle, rxpacket, sizeof(rxpacket) );

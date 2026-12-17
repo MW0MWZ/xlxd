@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 07/11/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -477,7 +478,7 @@ void CDcsProtocol::TxTask(void)
     // keep client alive
     if ( m_LastKeepaliveTime.DurationSinceNow() > DCS_KEEPALIVE_PERIOD )
     {
-        HandleKeepalives();
+        RunKeepalives();
         m_LastKeepaliveTime.Now();
     }
 
@@ -765,13 +766,11 @@ void CDcsProtocol::HandleQueue(void)
             CBuffer buffer;
             bool hasOwner;
             CIp ownerIp;
-            uint16 outboundSid;
             {
                 std::lock_guard<std::mutex> lock(m_StreamsCache[iModId].m_Mutex);
                 // snapshot owner exclusion fields for send loop
                 hasOwner = m_StreamsCache[iModId].m_bHasOwner;
                 ownerIp = m_StreamsCache[iModId].m_OwnerIp;
-                outboundSid = m_StreamsCache[iModId].m_uiOutboundStreamId;
 
                 if ( packet->IsLastPacket() )
                 {
@@ -855,8 +854,20 @@ void CDcsProtocol::HandleKeepalives(void)
     std::vector<CClient *> toRemove;
     while ( (client = clients->FindNextClient(PROTOCOL_DCS, &index)) != NULL )
     {
+        // no longer allowed by the white and black lists ?
+        if ( IsLinkRevoked(client) )
+        {
+            // disconnect
+            CBuffer disconnect;
+            EncodeDisconnectPacket(&disconnect, client);
+            m_Socket.Send(disconnect, client->GetIp());
+
+            // collect for removal after loop
+            std::cout << "DCS client " << client->GetCallsign() << " unlinked, no longer allowed by the access lists" << std::endl;
+            toRemove.push_back(client);
+        }
         // check if it's time to send keepalive to this client
-        if ( client->IsKeepaliveDue() )
+        else if ( client->IsKeepaliveDue() )
         {
             // encode client's specific keepalive packet (22 bytes)
             CBuffer keepalive2;

@@ -487,7 +487,12 @@ bool CConfig::ReadFile(void)
     while ( std::getline(file, line) )
     {
         lineNumber++;
-        line = Trim(line.substr(0, line.find_first_of("#;")));
+        // a # or ; starts a comment. One that follows other text with no
+        // space before it is noted: it may be part of a value, see APIKEY.
+        size_t comment = line.find_first_of("#;");
+        bool commentInText = (comment != std::string::npos) && (comment > 0) &&
+                             (line[comment - 1] != ' ') && (line[comment - 1] != '\t');
+        line = Trim(line.substr(0, comment));
         if ( line.empty() )
         {
             continue;
@@ -511,9 +516,10 @@ bool CConfig::ReadFile(void)
         const SConfigKey *key = (equals == std::string::npos) ? NULL : FindKey(section, name);
         if ( key == NULL )
         {
-            // a mistyped key name in [JSON] could be the API key line, so the value stays out of the log
+            // only the name is logged: an API key line in the wrong section,
+            // or under a mistyped name, must not put the key in the log
             std::cout << "Config: line " << lineNumber << " ignored, unknown setting in [" << section << "]: "
-                      << ((section == "JSON") ? name : line) << std::endl;
+                      << ((equals == std::string::npos) ? "(no = on the line)" : name) << std::endl;
             continue;
         }
 
@@ -523,6 +529,14 @@ bool CConfig::ReadFile(void)
 
         std::string text = Trim(line.substr(equals + 1));
         std::string value;
+        // an API key cut short by a # or ; inside it could still be long
+        // enough to pass, and would not be the key the operator set
+        if ( (key->kind == KIND_APIKEY) && commentInText && !text.empty() )
+        {
+            std::cout << "Config: line " << lineNumber << " ignored, " << key->name
+                      << " cannot contain # or ;" << std::endl;
+            continue;
+        }
         if ( !Validate(*key, text, &value) )
         {
             std::cout << "Config: line " << lineNumber << " ignored, bad value for " << key->name << " (";
@@ -589,7 +603,16 @@ void CConfig::ReportRestartNeeded(void) const
     for ( const SConfigKey &key : g_ConfigKeys )
     {
         std::string id = KeyId(key);
-        if ( key.bStartup && m_Values.at(id) != m_StartValues.at(id) )
+        if ( !key.bStartup || m_Values.at(id) == m_StartValues.at(id) )
+        {
+            continue;
+        }
+        if ( key.kind == KIND_APIKEY )
+        {
+            // never write a key to the log
+            std::cout << "Config: " << key.name << " changed, still using the old one until a restart" << std::endl;
+        }
+        else
         {
             std::cout << "Config: " << key.name << " changed to " << m_Values.at(id)
                       << ", still using " << m_StartValues.at(id) << " until a restart" << std::endl;

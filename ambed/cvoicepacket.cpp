@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 28/04/2017.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of ambed.
@@ -39,7 +40,7 @@ CVoicePacket::CVoicePacket()
 
 CVoicePacket::CVoicePacket(const uint8 *voice, int size)
 {
-    m_iSize = MIN(size, sizeof(m_uiVoice));
+    m_iSize = MIN((size_t)size, sizeof(m_uiVoice));
     ::memset(m_uiVoice, 0, sizeof(m_uiVoice));
     ::memcpy(m_uiVoice, voice, m_iSize);
 }
@@ -64,7 +65,7 @@ CVoicePacket::~CVoicePacket()
 
 void CVoicePacket::SetVoice(const uint8 *voice, int size)
 {
-    m_iSize = MIN(size, sizeof(m_uiVoice));
+    m_iSize = MIN((size_t)size, sizeof(m_uiVoice));
     ::memset(m_uiVoice, 0, sizeof(m_uiVoice));
     ::memcpy(m_uiVoice, voice, m_iSize);
 }

@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 09/10/2019.
 //  Copyright © 2019 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -51,6 +52,7 @@ public:
     CWiresxCmd();
     CWiresxCmd(const CIp &, const CCallsign &, int, int);
     CWiresxCmd(const CWiresxCmd &);
+    CWiresxCmd &operator =(const CWiresxCmd &) = default;
     
     // destructor
     virtual ~CWiresxCmd() {}

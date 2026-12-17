@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 31/01/2016.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -43,8 +44,8 @@ bool CPeerCallsignList::LoadFromFile(const char *filename)
 
         // empty list
         clear();
-        // fill with file content
-        while ( file.getline(sz, sizeof(sz)).good()  )
+        // fill with file content, a last line with no line end included
+        while ( file.getline(sz, sizeof(sz)) )
         {
             // remove leading & trailing spaces
             char *szt = TrimWhiteSpaces(sz);
@@ -365,7 +366,7 @@ CCallsignListItem *CPeerCallsignList::FindListItemByIp(const CIp &ip)
 {
     CCallsignListItem *item = NULL;
 
-    for ( int i = 0; i < size(); i++ )
+    for ( int i = 0; (size_t)i < size(); i++ )
     {
         if ( data()[i].GetIp().GetAddr() == ip.GetAddr() )
         {

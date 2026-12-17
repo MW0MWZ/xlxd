@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 10/01/2016.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -40,8 +41,6 @@
 
 static uint8 g_DmrSyncBSVoice[]    = { 0x07,0x55,0xFD,0x7D,0xF7,0x5F,0x70 };
 static uint8 g_DmrSyncBSData[]     = { 0x0D,0xFF,0x57,0xD7,0x5D,0xF5,0xD0 };
-static uint8 g_DmrSyncMSVoice[]    = { 0x07,0xF7,0xD5,0xDD,0x57,0xDF,0xD0 };
-static uint8 g_DmrSyncMSData[]     = { 0x0D,0x5D,0x7F,0x77,0xFD,0x75,0x70 };
 
 
 ////////////////////////////////////////////////////////////////////////////////////////
@@ -208,7 +207,7 @@ void CDmrplusProtocol::Task(void)
     if ( m_LastKeepaliveTime.DurationSinceNow() > DMRPLUS_KEEPALIVE_PERIOD )
     {
         //
-        HandleKeepalives();
+        RunKeepalives();
         
         // update time
         m_LastKeepaliveTime.Now();
@@ -476,8 +475,15 @@ void CDmrplusProtocol::HandleKeepalives(void)
     std::vector<CClient *> toRemove;
     while ( (client = clients->FindNextClient(PROTOCOL_DMRPLUS, &index)) != NULL )
     {
+        // no longer allowed by the white and black lists ?
+        if ( IsLinkRevoked(client) )
+        {
+            // collect for removal after loop
+            std::cout << "DMRplus client " << client->GetCallsign() << " unlinked, no longer allowed by the access lists" << std::endl;
+            toRemove.push_back(client);
+        }
         // is this client busy ?
-        if ( client->IsAMaster() )
+        else if ( client->IsAMaster() )
         {
             // yes, just tickle it
             client->Alive();

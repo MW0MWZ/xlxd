@@ -1,5 +1,5 @@
 CC=g++
-CFLAGS=-c -std=c++11 -pthread
+CFLAGS=-c -std=c++11 -pthread -O2 -ffp-contract=off
 LDFLAGS=-std=c++11 -pthread
 SOURCES=$(wildcard *.cpp)
 OBJECTS=$(SOURCES:.cpp=.o)

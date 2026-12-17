@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 28/11/2025.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -242,8 +243,8 @@ void CM17Protocol::RxTask(void)
             std::cout << "M17 connect packet from " << Callsign << " at " << Ip << " for module " << Module
                       << (ListenOnly ? " (listen-only)" : "") << std::endl;
 
-            // callsign authorized?
-            if ( g_GateKeeper.MayLink(Callsign, Ip, PROTOCOL_M17) )
+            // callsign authorized, and a module this reflector has?
+            if ( g_GateKeeper.MayLink(Callsign, Ip, PROTOCOL_M17) && g_Reflector.IsValidModule(Module) )
             {
                 // add client if needed
                 CClients *clients = g_Reflector.GetClients();
@@ -281,6 +282,15 @@ void CM17Protocol::RxTask(void)
             }
             else
             {
+                // a refused client is not left linked on its old module
+                CClients *clients = g_Reflector.GetClients();
+                CClient *client = clients->FindClient(Callsign, Ip, PROTOCOL_M17);
+                if ( client != NULL )
+                {
+                    clients->RemoveClient(client);
+                }
+                g_Reflector.ReleaseClients();
+
                 // deny
                 EncodeConnectNackPacket(&Buffer);
                 m_Socket.Send(Buffer, Ip);
@@ -353,7 +363,7 @@ void CM17Protocol::TxTask(void)
     // keep client alive
     if ( m_LastKeepaliveTime.DurationSinceNow() > M17_KEEPALIVE_PERIOD )
     {
-        HandleKeepalives();
+        RunKeepalives();
 
         // update time
         m_LastKeepaliveTime.Now();
@@ -485,7 +495,7 @@ void CM17Protocol::RefreshClientCache(int iModId)
     m_ClientCache[iModId].m_bInitialized = true;
 }
 
-void CM17Protocol::SendToModuleClients(int iModId, const CBuffer &buffer, uint16 streamId, bool hasOwner, const CIp &ownerIp)
+void CM17Protocol::SendToModuleClients(int iModId, const CBuffer &buffer, uint16, bool hasOwner, const CIp &ownerIp)
 {
     // bounds check
     if ( iModId < 0 || iModId >= NB_OF_MODULES )
@@ -837,8 +847,19 @@ void CM17Protocol::HandleKeepalives(void)
     std::vector<CClient *> toRemove;
     while ( (client = clients->FindNextClient(PROTOCOL_M17, &index)) != NULL )
     {
+        // no longer allowed by the white and black lists ?
+        if ( IsLinkRevoked(client) )
+        {
+            // disconnect
+            CBuffer disconnect;
+            EncodeDisconnectPacket(&disconnect, client->GetReflectorModule());
+            m_Socket.Send(disconnect, client->GetIp());
+
+            std::cout << "M17 client " << client->GetCallsign() << " unlinked, no longer allowed by the access lists" << std::endl;
+            toRemove.push_back(client);
+        }
         // is this client busy?
-        if ( client->IsAMaster() )
+        else if ( client->IsAMaster() )
         {
             // yes, just tickle it
             client->Alive();

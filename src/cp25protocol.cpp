@@ -246,7 +246,7 @@ void CP25Protocol::TxTask(void)
 ////////////////////////////////////////////////////////////////////////////////////////
 // packet handlers
 
-void CP25Protocol::OnLduPacketIn(const CBuffer &Buffer, const CIp &Ip, bool isFirst)
+void CP25Protocol::OnLduPacketIn(const CBuffer &Buffer, const CIp &Ip, bool)
 {
     // Gather peer data under m_Peers lock, then release before calling
     // OnDvHeaderPacketIn/OnDvFramePacketIn which may acquire m_Clients.
@@ -647,7 +647,7 @@ void CP25Protocol::HandleQueue(void)
     std::vector<std::pair<CCallsign, uint16_t>> peerPortByName;
     {
         CPeerCallsignList *list = g_GateKeeper.GetPeerList();
-        for ( int li = 0; li < list->size(); li++ )
+        for ( int li = 0; (size_t)li < list->size(); li++ )
         {
             CCallsignListItem *item = &((list->data())[li]);
             if ( IsP25PeerCallsign(item->GetCallsign()) && item->GetPort() != 0 )
@@ -861,7 +861,7 @@ void CP25Protocol::HandlePeerLinks(void)
     std::vector<P25PeerInfo> gkPeers;
     {
         CPeerCallsignList *list = g_GateKeeper.GetPeerList();
-        for ( int i = 0; i < list->size(); i++ )
+        for ( int i = 0; (size_t)i < list->size(); i++ )
         {
             CCallsignListItem *item = &((list->data())[i]);
             if ( IsP25PeerCallsign(item->GetCallsign()) )
@@ -940,7 +940,7 @@ void CP25Protocol::HandlePeerKeepalives(void)
     std::vector<std::pair<CCallsign, uint16_t>> peerPortByName;
     {
         CPeerCallsignList *list = g_GateKeeper.GetPeerList();
-        for ( int i = 0; i < list->size(); i++ )
+        for ( int i = 0; (size_t)i < list->size(); i++ )
         {
             CCallsignListItem *item = &((list->data())[i]);
             if ( IsP25PeerCallsign(item->GetCallsign()) && item->GetPort() != 0 )
@@ -1218,7 +1218,7 @@ CCallsignListItem *CP25Protocol::FindP25PeerByIp(CPeerCallsignList *list, const 
     // Briefly: if the interlink entry declares an explicit port, match
     // (address, port); otherwise fall back to address-only for backward
     // compatibility with single-peer-per-IP configurations.
-    for ( int i = 0; i < list->size(); i++ )
+    for ( int i = 0; (size_t)i < list->size(); i++ )
     {
         CCallsignListItem *item = &((list->data())[i]);
 

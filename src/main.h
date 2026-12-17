@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 31/10/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -265,13 +266,13 @@ typedef unsigned int            uint32;
 typedef unsigned int            uint;
 
 // macros -------------------------------------------------------
-#define MIN(a,b) 				((a) < (b))?(a):(b)
-#define MAX(a,b) 				((a) > (b))?(a):(b)
+#define MIN(a,b) 				(((a) < (b)) ? (a) : (b))
+#define MAX(a,b) 				(((a) > (b)) ? (a) : (b))
 #define MAKEWORD(low, high)		((uint16)(((uint8)(low)) | (((uint16)((uint8)(high))) << 8)))
 #define MAKEDWORD(low, high)	((uint32)(((uint16)(low)) | (((uint32)((uint16)(high))) << 16)))
-#define LOBYTE(w)				((uint8)(uint16)(w & 0x00FF))
+#define LOBYTE(w)				((uint8)(uint16)((w) & 0x00FF))
 #define HIBYTE(w)				((uint8)((((uint16)(w)) >> 8) & 0xFF))
-#define LOWORD(dw)				((uint16)(uint32)(dw & 0x0000FFFF))
+#define LOWORD(dw)				((uint16)(uint32)((dw) & 0x0000FFFF))
 #define HIWORD(dw)				((uint16)((((uint32)(dw)) >> 16) & 0xFFFF))
 
 // global objects -----------------------------------------------

@@ -60,7 +60,7 @@ CP25Peer::CP25Peer(const CP25Peer &peer)
     m_uiP25Id = peer.m_uiP25Id;
     m_uiP25Tg = peer.m_uiP25Tg;
 
-    for ( int i = 0; i < peer.m_Clients.size(); i++ )
+    for ( int i = 0; (size_t)i < peer.m_Clients.size(); i++ )
     {
         CP25PeerClient *client = new CP25PeerClient((const CP25PeerClient &)*(peer.m_Clients[i]));
         // grow vector capacity if needed

@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 21/08/2017.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of ambed.
@@ -79,7 +80,7 @@ CVocodecChannel *CUsb3000Interface::GetChannelWithChannelIn(int iCh)
 {
     CVocodecChannel *Channel = NULL;
     bool done = false;
-    for ( int i = 0; (i < m_Channels.size()) && !done; i++ )
+    for ( int i = 0; ((size_t)i < m_Channels.size()) && !done; i++ )
     {
         if ( iCh == 0 )
         {
@@ -97,7 +98,7 @@ CVocodecChannel *CUsb3000Interface::GetChannelWithChannelOut(int iCh)
 {
     CVocodecChannel *Channel = NULL;
     bool done = false;
-    for ( int i = 0; (i < m_Channels.size()) && !done; i++ )
+    for ( int i = 0; ((size_t)i < m_Channels.size()) && !done; i++ )
     {
         if ( (m_Channels[i]->GetChannelOut() == iCh) && (m_Channels[i]->IsInterfaceOut(this)) )
         {
@@ -147,7 +148,7 @@ bool CUsb3000Interface::IsValidSpeechPacket(const CBuffer &buffer, int *ch, CVoi
 ////////////////////////////////////////////////////////////////////////////////////////
 // encoder helpers
 
-void CUsb3000Interface::EncodeChannelPacket(CBuffer *buffer, int ch, CAmbePacket *packet)
+void CUsb3000Interface::EncodeChannelPacket(CBuffer *buffer, int, CAmbePacket *packet)
 {
     uint size = (uint16)packet->GetAmbeSize() + 2;
     buffer->clear();
@@ -160,7 +161,7 @@ void CUsb3000Interface::EncodeChannelPacket(CBuffer *buffer, int ch, CAmbePacket
     buffer->Append(packet->GetAmbe(), packet->GetAmbeSize());
 }
 
-void CUsb3000Interface::EncodeSpeechPacket(CBuffer *buffer, int ch, CVoicePacket *packet)
+void CUsb3000Interface::EncodeSpeechPacket(CBuffer *buffer, int, CVoicePacket *packet)
 {
     uint16 size = (uint16)packet->GetVoiceSize() + 2;
     buffer->clear();

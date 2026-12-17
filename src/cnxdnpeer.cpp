@@ -57,7 +57,7 @@ CNxdnPeer::CNxdnPeer(const CNxdnPeer &peer)
 {
     m_uiNxdnId = peer.m_uiNxdnId;
 
-    for ( int i = 0; i < peer.m_Clients.size(); i++ )
+    for ( int i = 0; (size_t)i < peer.m_Clients.size(); i++ )
     {
         CNxdnPeerClient *client = new CNxdnPeerClient((const CNxdnPeerClient &)*(peer.m_Clients[i]));
         // grow vector capacity if needed

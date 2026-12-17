@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 21/08/2017.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of ambed.
@@ -48,6 +49,7 @@ public:
     virtual ~CUsb3000Interface() {}
     
     // initialization
+    using CUsb3xxxInterface::Init;
     bool Init(uint8);
     
     // manage channels
