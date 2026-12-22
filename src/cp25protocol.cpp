@@ -108,7 +108,7 @@ void CP25Protocol::RxTask(void)
     CCallsign   Callsign;
 
     // handle incoming packets
-    if ( m_Socket.Receive(&Buffer, &Ip, 20) != -1 )
+    if ( m_Socket.Receive(&Buffer, &Ip, PROTOCOL_IDLE_WAIT_MS) != -1 )
     {
         // get first byte to determine packet type
         if ( Buffer.size() >= 1 )
@@ -223,10 +223,8 @@ void CP25Protocol::RxTask(void)
 
 void CP25Protocol::TxTask(void)
 {
-    {
-        std::unique_lock<std::mutex> lk(m_QueueCondMutex);
-        m_QueueCondVar.wait_for(lk, std::chrono::milliseconds(20));
-    }
+    // sleep until the reflector queues a packet
+    m_Queue.WaitForPacket(PROTOCOL_IDLE_WAIT_MS);
 
     HandleQueue();
 

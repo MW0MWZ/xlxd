@@ -26,6 +26,8 @@
 #include "main.h"
 #include "cconfig.h"
 #include <string.h>
+#include <cstdio>
+#include <string>
 #include <chrono>
 #include "creflector.h"
 #include "cgatekeeper.h"
@@ -838,7 +840,8 @@ void CReflector::RouterThread(CReflector *This, CPacketStream *streamIn)
             // actually performed the close, and always sleep so the
             // loop can't spin regardless of outcome.
             streamIn->Lock();
-            bool orphaned = streamIn->IsOpen() && streamIn->IsExpired();
+            bool open = streamIn->IsOpen();
+            bool orphaned = open && streamIn->IsExpired();
             streamIn->Unlock();
             if ( orphaned )
             {
@@ -847,10 +850,12 @@ void CReflector::RouterThread(CReflector *This, CPacketStream *streamIn)
                     std::cout << "Router: closed expired stream on module " << (char)uiModuleId << std::endl;
                 }
             }
-            // wait a bit (always — even after a close, to keep this
-            // loop from busy-waiting on a stream another thread is
-            // draining)
-            CTimePoint::TaskSleepFor(10);
+            // sleep until the next packet is queued (always — even after
+            // a close, to keep this loop from busy-waiting on a stream
+            // another thread is draining). The time limit is there for
+            // the check above and for Stop(): short while a stream is
+            // open, long on an idle module.
+            streamIn->WaitForPacket(open ? ROUTER_OPEN_WAIT_MS : ROUTER_IDLE_WAIT_MS);
         }
     }
 }
@@ -862,23 +867,44 @@ void CReflector::XmlReportThread(CReflector *This)
 {
     while ( !This->m_bStopThreads )
     {
-        // report to xml file
+        // report to xml file. It is written beside the real file and
+        // renamed over it, so a reader never sees half a report. Where the
+        // directory cannot be written to, only the file, it is written in
+        // place as before.
+        std::string xmlPath(g_Config.GetPath("XML_PATH"));
+        std::string xmlTmpPath = xmlPath + ".tmp";
+        bool written = false;
         std::ofstream xmlFile;
-        xmlFile.open(g_Config.GetPath("XML_PATH"), std::ios::out | std::ios::trunc);
+        xmlFile.open(xmlTmpPath, std::ios::out | std::ios::trunc);
         if ( xmlFile.is_open() )
         {
-            // write xml file
             This->WriteXmlFile(xmlFile);
-
-            // and close file
             xmlFile.close();
+            written = !xmlFile.fail() && (::rename(xmlTmpPath.c_str(), xmlPath.c_str()) == 0);
+            if ( !written )
+            {
+                ::remove(xmlTmpPath.c_str());
+            }
         }
-#ifndef DEBUG_NO_ERROR_ON_XML_OPEN_FAIL
-        else
+        if ( !written )
         {
-            std::cout << "Failed to open " << g_Config.GetPath("XML_PATH")  << std::endl;
-        }
+            xmlFile.clear();
+            xmlFile.open(xmlPath, std::ios::out | std::ios::trunc);
+            if ( xmlFile.is_open() )
+            {
+                // write xml file
+                This->WriteXmlFile(xmlFile);
+
+                // and close file
+                xmlFile.close();
+            }
+#ifndef DEBUG_NO_ERROR_ON_XML_OPEN_FAIL
+            else
+            {
+                std::cout << "Failed to open " << xmlPath << std::endl;
+            }
 #endif
+        }
 
         // and wait a bit
         CTimePoint::TaskSleepFor(XML_UPDATE_PERIOD * 1000);

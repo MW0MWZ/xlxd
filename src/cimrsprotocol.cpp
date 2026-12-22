@@ -81,7 +81,7 @@ void CImrsProtocol::Task(void)
     uint32              Version;
 
     // handle incoming packets
-    if ( m_Socket.Receive(&Buffer, &Ip, 20) != -1 )
+    if ( m_Socket.Receive(&Buffer, &Ip, PROTOCOL_IDLE_WAIT_MS) != -1 )
     {
         // force port
         Ip.SetPort(IMRS_PORT);

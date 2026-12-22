@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 02/11/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -25,6 +26,9 @@
 #ifndef cpacketqueue_h
 #define cpacketqueue_h
 
+#include <mutex>
+#include <condition_variable>
+#include <chrono>
 #include "cpacket.h"
 #include "cclient.h"
 
@@ -47,9 +51,27 @@ public:
     // lock
     void Lock()                 { m_Mutex.lock(); }
     void Unlock()               { m_Mutex.unlock(); }
+
+    // add a packet and wake the thread waiting in WaitForPacket().
+    // Call it with the queue locked, like every other access.
+    void push(CPacket *packet)  { std::queue<CPacket *>::push(packet); m_Condition.notify_one(); }
+
+    // sleep until the queue holds a packet, Wake() is called or ms
+    // milliseconds have passed. Returns at once if a packet is waiting.
+    // Call it with the queue unlocked.
+    void WaitForPacket(int ms)
+    {
+        std::unique_lock<std::mutex> lock(m_Mutex);
+        if ( empty() )
+        {
+            m_Condition.wait_for(lock, std::chrono::milliseconds(ms));
+        }
+    }
+    void Wake(void)             { m_Condition.notify_all(); }
     
 protected:
-    std::mutex  m_Mutex;
+    std::mutex              m_Mutex;
+    std::condition_variable m_Condition;
 };
 
 ////////////////////////////////////////////////////////////////////////////////////////

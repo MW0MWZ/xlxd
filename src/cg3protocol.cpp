@@ -165,7 +165,7 @@ void CG3Protocol::PresenceTask(void)
     CCallsign           Terminal;
 
 
-    if ( m_PresenceSocket.Receive(&Buffer, &ReqIp, 20) != -1 )
+    if ( m_PresenceSocket.Receive(&Buffer, &ReqIp, HELPER_IDLE_WAIT_MS) != -1 )
     {
 
         CIp Ip(ReqIp);
@@ -261,7 +261,7 @@ void CG3Protocol::ConfigTask(void)
     CCallsign           Call;
     bool                isRepeaterCall;
 
-    if ( m_ConfigSocket.Receive(&Buffer, &Ip, 20) != -1 )
+    if ( m_ConfigSocket.Receive(&Buffer, &Ip, HELPER_IDLE_WAIT_MS) != -1 )
     {
 
         if (Buffer.size() == 16)
@@ -405,7 +405,7 @@ void CG3Protocol::Task(void)
     CDvLastFramePacket  *LastFrame;
 
     // any incoming packet ?
-    if ( m_Socket.Receive(&Buffer, &Ip, 20) != -1 )
+    if ( m_Socket.Receive(&Buffer, &Ip, PROTOCOL_IDLE_WAIT_MS) != -1 )
     {
         CIp ClIp;
         CIp *BaseIp = NULL;

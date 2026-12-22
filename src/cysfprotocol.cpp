@@ -115,7 +115,7 @@ void CYsfProtocol::RxTask(void)
     }
     
     // handle incoming packets
-    if ( m_Socket.Receive(&Buffer, &Ip, 20) != -1 )
+    if ( m_Socket.Receive(&Buffer, &Ip, PROTOCOL_IDLE_WAIT_MS) != -1 )
     {
         // crack the packet
         if ( IsValidDvPacket(Buffer, &Fich) )
@@ -384,10 +384,8 @@ void CYsfProtocol::RxTask(void)
 
 void CYsfProtocol::TxTask(void)
 {
-    {
-        std::unique_lock<std::mutex> lk(m_QueueCondMutex);
-        m_QueueCondVar.wait_for(lk, std::chrono::milliseconds(20));
-    }
+    // sleep until the reflector queues a packet
+    m_Queue.WaitForPacket(PROTOCOL_IDLE_WAIT_MS);
 
     HandleQueue();
 
@@ -623,15 +621,10 @@ void CYsfProtocol::SendToModuleClients(int iModId, const CBuffer &buffer, uint16
 
     // send to cached clients (cache mutex is TX-thread-only, safe to hold during sends)
     std::lock_guard<std::mutex> lock(m_ClientCache[iModId].m_Mutex);
-    for ( const CIp &ip : m_ClientCache[iModId].m_ClientIps )
-    {
-        // skip the stream owner to prevent audio echo back to transmitter
-        if ( hasOwner && cachedStreamId == streamId && ownerIpCopy == ip )
-        {
-            continue;
-        }
-        m_Socket.SendVoice(buffer, ip);
-    }
+    // one batched send for the whole module, minus the stream owner so the
+    // audio is not echoed back to the transmitter
+    m_Socket.SendVoiceToAll(buffer, m_ClientCache[iModId].m_ClientIps,
+                            (hasOwner && (cachedStreamId == streamId)) ? &ownerIpCopy : NULL);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////

@@ -236,6 +236,13 @@
 
 // xml & json reporting -----------------------------------------
 #define LASTHEARD_USERS_MAX_SIZE        100
+// how long an idle thread sleeps before it looks at its timers again. A
+// packet, from the network or from the reflector, wakes it at once.
+#define ROUTER_OPEN_WAIT_MS             100                                 // module router, stream open
+#define ROUTER_IDLE_WAIT_MS             1000                                // module router, no stream
+#define PROTOCOL_IDLE_WAIT_MS           100                                 // protocol receive and send threads
+#define HELPER_IDLE_WAIT_MS             500                                 // threads with no timers of their own
+
 #define XML_UPDATE_PERIOD               10                                  // in seconds
 #define JSON_UPDATE_PERIOD              10                                  // in seconds
 #define JSON_PORT                       10001                               // [ini] UDP port

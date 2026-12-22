@@ -85,7 +85,7 @@ public:
     
     // queue
     CPacketQueue *GetQueue(void)        { m_Queue.Lock(); return &m_Queue; }
-    void ReleaseQueue(void)             { m_Queue.Unlock(); m_QueueCondVar.notify_one(); }
+    void ReleaseQueue(void)             { m_Queue.Unlock(); WakeTask(); }
 
     // get
     const CCallsign &GetReflectorCallsign(void)const { return m_ReflectorCallsign; }
@@ -174,9 +174,12 @@ protected:
     std::thread     *m_pThread;          // RX thread (or legacy single thread)
     std::thread     *m_pTxThread;        // TX thread (NULL in legacy mode)
 
-    // TX thread wake-up
-    std::condition_variable m_QueueCondVar;
-    std::mutex              m_QueueCondMutex;
+    // wake-up of a single-thread protocol waiting in m_Socket.Receive()
+    // when the reflector queues a packet for it: a pipe the socket watches.
+    // A split-thread protocol needs none, its TX thread waits on m_Queue.
+    void WakeTask(void);
+    int               m_WakeFd[2];
+    std::atomic<bool> m_bWakePending;
     
     // identity
     CCallsign       m_ReflectorCallsign;

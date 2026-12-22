@@ -130,12 +130,27 @@ int CUdpSocket::Receive(CBuffer *Buffer, CIp *Ip, int timeout)
     // socket valid ?
     if ( m_Socket != -1 )
     {
-        // control socket
+        // control socket, and the wake-up pipe if there is one
+        int iMaxFd = m_Socket;
         FD_ZERO(&FdSet);
         FD_SET(m_Socket, &FdSet);
+        if ( m_WakeFd != -1 )
+        {
+            FD_SET(m_WakeFd, &FdSet);
+            iMaxFd = MAX(m_Socket, m_WakeFd);
+        }
         tv.tv_sec = timeout / 1000;
         tv.tv_usec = (timeout % 1000) * 1000;
-        select(m_Socket + 1, &FdSet, 0, 0, &tv);
+        if ( (select(iMaxFd + 1, &FdSet, 0, 0, &tv) > 0) &&
+             (m_WakeFd != -1) && FD_ISSET(m_WakeFd, &FdSet) )
+        {
+            // woken by our owner: empty the pipe, then let it signal again
+            char drain[16];
+            while ( ::read(m_WakeFd, drain, sizeof(drain)) > 0 )
+            {
+            }
+            m_pbWakePending->store(false);
+        }
         
         // allocate buffer
         Buffer->resize(UDP_BUFFER_LENMAX);
@@ -423,6 +438,110 @@ int CUdpSocket::SendVoice(const CBuffer &Buffer, const CIp &Ip, uint16 destport)
 
     return result;
 }
+
+////////////////////////////////////////////////////////////////////////////////////////
+// write - one voice packet to many stations
+//
+// Sends Buffer to every address in Ips, Repeat times each, except the one
+// equal to *Skip (the station the audio came from; NULL to skip none).
+// On Linux the packets go to the kernel in batches, one system call for up
+// to UDP_SEND_BATCH of them instead of one each.
+
+void CUdpSocket::SendVoiceToAll(const CBuffer &Buffer, const std::vector<CIp> &Ips, const CIp *Skip, int Repeat)
+{
+    if ( m_Socket == -1 ) return;
+
+#if defined(__linux__)
+    SetTosIfChanged(VoiceTos());        // voice class — marked DSCP_VALUE
+
+    struct sockaddr_in  addrs[UDP_SEND_BATCH];
+    struct mmsghdr      msgs[UDP_SEND_BATCH];
+    struct iovec        iov;
+    unsigned int        count = 0;
+
+    iov.iov_base = (void *)Buffer.data();
+    iov.iov_len = Buffer.size();
+
+    for ( size_t i = 0; i <= Ips.size(); i++ )
+    {
+        // queue this station, the pass after the last one only flushes
+        if ( (i < Ips.size()) && !((Skip != NULL) && (*Skip == Ips[i])) )
+        {
+            for ( int r = 0; r < Repeat; r++ )
+            {
+                ::memset(&addrs[count], 0, sizeof(struct sockaddr_in));
+                addrs[count].sin_family = AF_INET;
+                addrs[count].sin_addr.s_addr = Ips[i].GetAddr();
+                addrs[count].sin_port = Ips[i].GetPort();
+                ::memset(&msgs[count], 0, sizeof(struct mmsghdr));
+                msgs[count].msg_hdr.msg_name = &addrs[count];
+                msgs[count].msg_hdr.msg_namelen = sizeof(struct sockaddr_in);
+                msgs[count].msg_hdr.msg_iov = &iov;
+                msgs[count].msg_hdr.msg_iovlen = 1;
+                count++;
+                if ( count == UDP_SEND_BATCH )
+                {
+                    SendBatch(msgs, count);
+                    count = 0;
+                }
+            }
+        }
+    }
+    if ( count > 0 )
+    {
+        SendBatch(msgs, count);
+    }
+#else
+    for ( size_t i = 0; i < Ips.size(); i++ )
+    {
+        if ( !((Skip != NULL) && (*Skip == Ips[i])) )
+        {
+            for ( int r = 0; r < Repeat; r++ )
+            {
+                SendVoice(Buffer, Ips[i]);
+            }
+        }
+    }
+#endif
+}
+
+#if defined(__linux__)
+// Hands a batch to the kernel. The kernel stops at the first packet it
+// cannot take: on a full send buffer that packet is tried again a few times,
+// as SendVoice() does, any other failure drops that one packet, and the rest
+// of the batch is still sent.
+
+void CUdpSocket::SendBatch(struct mmsghdr *msgs, unsigned int count)
+{
+    unsigned int done = 0;
+    int retries = 0;
+
+    while ( done < count )
+    {
+        int sent = ::sendmmsg(m_Socket, &msgs[done], count - done, 0);
+        if ( sent > 0 )
+        {
+            done += sent;
+            retries = 0;
+        }
+        else if ( (sent == -1) && ((errno == EAGAIN) || (errno == EWOULDBLOCK)) && (retries < 5) )
+        {
+            usleep(1000);  // 1ms backoff to let kernel flush send buffer
+            retries++;
+        }
+        else if ( (sent == -1) && (errno == EINTR) )
+        {
+            // try again
+        }
+        else
+        {
+            // this packet cannot be sent, go on with the next
+            done++;
+            retries = 0;
+        }
+    }
+}
+#endif
 
 void CUdpSocket::LogDscpStatus(void)
 {

@@ -34,6 +34,8 @@
 #include <sys/ioctl.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <atomic>
+#include <vector>
 
 #include "main.h"
 #include "cip.h"
@@ -43,6 +45,7 @@
 // define
 
 #define UDP_BUFFER_LENMAX       1024
+#define UDP_SEND_BATCH          64      // packets per system call in SendVoiceToAll()
 
 
 ////////////////////////////////////////////////////////////////////////////////////////
@@ -90,19 +93,29 @@ public:
     // write - voice packets with DSCP marking
     int SendVoice(const CBuffer &, const CIp &);
     int SendVoice(const CBuffer &, const CIp &, uint16);
+    void SendVoiceToAll(const CBuffer &, const std::vector<CIp> &, const CIp * = NULL, int = 1);
     static void LogDscpStatus(void);
 
     // ICMP errors for packets sent from this socket
     bool EnableErrorQueue(void);
     int  ReceiveError(CIp *);
 
+    // Receive() also returns, with nothing received, when a byte arrives on
+    // this pipe. It empties the pipe and clears the flag. -1 for none.
+    void SetWakeup(int fd, std::atomic<bool> *pending)   { m_WakeFd = fd; m_pbWakePending = pending; }
+
 protected:
     // sendto on our socket
+#if defined(__linux__)
+    void SendBatch(struct mmsghdr *, unsigned int);
+#endif
     int SendTo(const void *, size_t, int, const struct sockaddr *, socklen_t);
 
     // data
     int                 m_Socket;
     bool                m_bErrorQueue = false;
+    int                 m_WakeFd = -1;
+    std::atomic<bool>   *m_pbWakePending = NULL;
     struct sockaddr_in  m_SocketAddr;
     int                 m_iCurrentTos = 0;  // last IP_TOS set on m_Socket.
                                             // Zero matches a fresh socket's

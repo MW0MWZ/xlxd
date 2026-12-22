@@ -99,7 +99,7 @@ void CDplusProtocol::RxTask(void)
     CDvLastFramePacket  *LastFrame;
     
     // handle incoming packets
-    if ( m_Socket.Receive(&Buffer, &Ip, 20) != -1 )
+    if ( m_Socket.Receive(&Buffer, &Ip, PROTOCOL_IDLE_WAIT_MS) != -1 )
     {
         // crack the packet
         if ( (Frame = IsValidDvFramePacket(Buffer)) != NULL )
@@ -523,11 +523,8 @@ void CDplusProtocol::RxTask(void)
 
 void CDplusProtocol::TxTask(void)
 {
-    // wait for queue notification or 20ms timeout
-    {
-        std::unique_lock<std::mutex> lk(m_QueueCondMutex);
-        m_QueueCondVar.wait_for(lk, std::chrono::milliseconds(20));
-    }
+    // sleep until the reflector queues a packet
+    m_Queue.WaitForPacket(PROTOCOL_IDLE_WAIT_MS);
 
     // handle queue from reflector
     HandleQueue();
@@ -960,15 +957,24 @@ void CDplusProtocol::HandleQueue(void)
             CBuffer buffer;
             if ( EncodeDvPacket(*packet, &buffer) )
             {
+                // one batched send for the whole module, minus the stream
+                // owner so the audio is not echoed back to the transmitter
+                std::vector<CIp> clientIps;
+                clientIps.reserve(m_ClientCache[iModId].m_Clients.size());
                 for ( const CDplusCachedClient &client : m_ClientCache[iModId].m_Clients )
                 {
-                    if ( hasOwner && ownerIp == client.m_Ip )
-                        continue;
+                    clientIps.push_back(client.m_Ip);
+                }
+                m_Socket.SendVoiceToAll(buffer, clientIps, hasOwner ? &ownerIp : NULL);
 
-                    m_Socket.SendVoice(buffer, client.m_Ip);
-
-                    if ( packet->IsDvFrame() && (seqCounter % 21) == 20 )
+                // every 21st frame is followed by the header again
+                if ( packet->IsDvFrame() && (seqCounter % 21) == 20 )
+                {
+                    for ( const CDplusCachedClient &client : m_ClientCache[iModId].m_Clients )
                     {
+                        if ( hasOwner && ownerIp == client.m_Ip )
+                            continue;
+
                         CDvHeaderPacket packet2(cachedHeader);
                         SendDvHeaderCached(&packet2, client);
                     }

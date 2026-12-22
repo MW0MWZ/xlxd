@@ -100,7 +100,7 @@ void CDmrmmdvmProtocol::Task(void)
     CDvLastFramePacket  *LastFrame;
     
     // handle incoming packets
-    if ( m_Socket.Receive(&Buffer, &Ip, 20) != -1 )
+    if ( m_Socket.Receive(&Buffer, &Ip, PROTOCOL_IDLE_WAIT_MS) != -1 )
     {
         //Buffer.DebugDump(g_Reflector.m_DebugFile);
         // crack the packet
@@ -521,17 +521,12 @@ void CDmrmmdvmProtocol::SendToModuleClients(int iModId, const CBuffer &buffer, u
 
     // Send to cached clients (cache mutex is TX-thread-only, safe to hold during sends)
     std::lock_guard<std::mutex> lock(m_ClientCache[iModId].m_Mutex);
-    for ( const CIp &ip : m_ClientCache[iModId].m_ClientIps )
-    {
-        // skip the stream owner to prevent audio echo back to transmitter
-        if ( m_StreamsCache[iModId].m_bHasOwner &&
-             m_StreamsCache[iModId].m_uiOutboundStreamId == streamId &&
-             m_StreamsCache[iModId].m_OwnerIp == ip )
-        {
-            continue;
-        }
-        m_Socket.SendVoice(buffer, ip);
-    }
+    // one batched send for the whole module, minus the stream owner so the
+    // audio is not echoed back to the transmitter
+    bool hasOwner = m_StreamsCache[iModId].m_bHasOwner &&
+                    (m_StreamsCache[iModId].m_uiOutboundStreamId == streamId);
+    CIp ownerIp = m_StreamsCache[iModId].m_OwnerIp;
+    m_Socket.SendVoiceToAll(buffer, m_ClientCache[iModId].m_ClientIps, hasOwner ? &ownerIp : NULL);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////

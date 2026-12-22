@@ -601,6 +601,8 @@ Most protocol handlers use a split RX/TX thread architecture. The receive thread
 **Split RX/TX threads:** DExtra (XRF), DPlus (REF), DCS, M17, YSF, NXDN, P25
 **Single thread (legacy):** XLX interlink, DMR+ (DMRplus), DMR MMDVM
 
+No thread polls on a short timer. Each one sleeps until a packet arrives, from the network or from the reflector's router, and otherwise wakes only a few times a second for its keepalive and timeout checks, so an idle reflector uses almost no CPU. Audio for a module's listeners goes to the kernel in batches (`sendmmsg`), one system call for up to 64 stations.
+
 This separation was introduced to prevent transmission tail loss — in the original single-threaded design, time spent processing outbound packets could delay reception of inbound packets, causing the final frames of a transmission to be missed or the stream to time out prematurely. With split threads, the RX path is never blocked by TX processing.
 
 Each split protocol's stream cache uses per-slot mutexes to protect shared state between the RX and TX threads. Lock ordering is enforced across all protocols to prevent deadlocks: global locks (Peers, Clients, GateKeeper) are never held simultaneously, and peer/gatekeeper data is snapshotted into local variables before acquiring other locks.

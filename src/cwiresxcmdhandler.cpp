@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 09/10/2019.
 //  Copyright © 2019 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -123,11 +124,13 @@ void CWiresxCmdHandler::Task(void)
     
     // anything to do ?
     bCmd = false;
+    bool bPending = false;
     m_CmdQueue.Lock();
     {
         // any cmd in our queue ?
         if ( !m_CmdQueue.empty() )
         {
+            bPending = true;
             // yes, get the command
             Cmd = m_CmdQueue.front();
             // check that the command is at least one second old
@@ -222,8 +225,9 @@ void CWiresxCmdHandler::Task(void)
     }
     else
     {
-        // if nothing to do, sleep a bit
-        CTimePoint::TaskSleepFor(10);
+        // if nothing to do, sleep a bit: briefly while a command waits out
+        // its reply delay, longer when there is none
+        CTimePoint::TaskSleepFor(bPending ? 10 : PROTOCOL_IDLE_WAIT_MS);
     }
 
 }

@@ -106,7 +106,7 @@ void CNxdnProtocol::RxTask(void)
     uint8_t     uiPayload[NXDN_VOICE_PAYLOAD_SIZE];
 
     // handle incoming packets
-    if ( m_Socket.Receive(&Buffer, &Ip, 20) != -1 )
+    if ( m_Socket.Receive(&Buffer, &Ip, PROTOCOL_IDLE_WAIT_MS) != -1 )
     {
         // crack the packet
         if ( IsValidDataPacket(Buffer, &uiSrcId, &uiDstId, &uiFlags, uiPayload) )
@@ -399,11 +399,8 @@ void CNxdnProtocol::RxTask(void)
 
 void CNxdnProtocol::TxTask(void)
 {
-    // wait for queue notification or 20ms timeout
-    {
-        std::unique_lock<std::mutex> lk(m_QueueCondMutex);
-        m_QueueCondVar.wait_for(lk, std::chrono::milliseconds(20));
-    }
+    // sleep until the reflector queues a packet
+    m_Queue.WaitForPacket(PROTOCOL_IDLE_WAIT_MS);
 
     HandleQueue();
 

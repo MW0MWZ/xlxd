@@ -85,6 +85,9 @@ CProtocol::CProtocol()
     m_bStopTxThread = false;
     m_pThread = NULL;
     m_pTxThread = NULL;
+    m_WakeFd[0] = -1;
+    m_WakeFd[1] = -1;
+    m_bWakePending = false;
     m_uiListsChecked = 0;
     m_uiListsCurrent = 0;
     m_bListsRecheck = false;
@@ -104,7 +107,7 @@ CProtocol::~CProtocol()
 
     // kill TX thread (must notify CV to unblock a waiting TxTask)
     m_bStopTxThread = true;
-    m_QueueCondVar.notify_one();
+    m_Queue.Wake();
     JoinWithTimeout(m_pTxThread, 5000, "TX");
 
     // empty queue — delete any remaining packets to prevent leak on shutdown
@@ -115,6 +118,17 @@ CProtocol::~CProtocol()
         m_Queue.pop();
     }
     m_Queue.Unlock();
+
+    // close the wake-up pipe, both threads are gone
+    m_Socket.SetWakeup(-1, NULL);
+    for ( int i = 0; i < 2; i++ )
+    {
+        if ( m_WakeFd[i] != -1 )
+        {
+            ::close(m_WakeFd[i]);
+            m_WakeFd[i] = -1;
+        }
+    }
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////
@@ -128,6 +142,18 @@ bool CProtocol::Init(void)
     // reset stop flags
     m_bStopThread = false;
     m_bStopTxThread = false;
+
+    // a single-thread protocol sleeps in m_Socket.Receive(), give it a
+    // pipe so that a packet from the reflector wakes it too
+    if ( !UsesSplitThreads() && (m_WakeFd[0] == -1) && (::pipe(m_WakeFd) == 0) )
+    {
+        for ( int i = 0; i < 2; i++ )
+        {
+            ::fcntl(m_WakeFd[i], F_SETFL, O_NONBLOCK);
+            ::fcntl(m_WakeFd[i], F_SETFD, FD_CLOEXEC);
+        }
+        m_Socket.SetWakeup(m_WakeFd[0], &m_bWakePending);
+    }
 
     // start RX thread (or legacy single thread for unconverted protocols)
     m_pThread = new std::thread(CProtocol::RxThread, this);
@@ -150,7 +176,7 @@ void CProtocol::Close(void)
 
     // then stop TX — drain remaining packets and exit (bounded join)
     m_bStopTxThread = true;
-    m_QueueCondVar.notify_one();
+    m_Queue.Wake();
     JoinWithTimeout(m_pTxThread, 5000, "TX");
 }
 
@@ -196,15 +222,29 @@ void CProtocol::TxThread(CProtocol *This)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////
+// wake-up of a single-thread protocol
+//
+// One byte in the pipe is enough for any number of queued packets, so only
+// the first packet after the task last looked writes one.
+
+void CProtocol::WakeTask(void)
+{
+    if ( (m_WakeFd[1] != -1) && !m_bWakePending.exchange(true) )
+    {
+        if ( ::write(m_WakeFd[1], "", 1) != 1 )
+        {
+            // pipe full or closed: the task is awake or going away
+        }
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////
 // default TX task — condition variable wait + HandleQueue
 
 void CProtocol::TxTask(void)
 {
-    // wait for queue notification or 20ms timeout
-    {
-        std::unique_lock<std::mutex> lk(m_QueueCondMutex);
-        m_QueueCondVar.wait_for(lk, std::chrono::milliseconds(20));
-    }
+    // sleep until the reflector queues a packet
+    m_Queue.WaitForPacket(PROTOCOL_IDLE_WAIT_MS);
 
     HandleQueue();
 }
