@@ -8,6 +8,7 @@ Service files and helper scripts for running XLXd and AMBEd.
 | `ambed.service` | systemd unit for AMBEd |
 | `xlxd` | SysV init script for XLXd, for systems without systemd |
 | `ambed` | SysV init script for AMBEd, for systems without systemd |
+| `99-ambed.rules` | udev rule that lets AMBEd open the AMBE dongles without being root |
 | `tune-xlxd.sh` | Network and process priority tuning for low-latency voice |
 
 Both daemons expect the standard install locations:
@@ -16,6 +17,21 @@ Both daemons expect the standard install locations:
 - AMBEd: `/ambed/ambed`, settings in `/ambed/ambed.ini`
 
 `make install` puts them there, and copies a sample `.ini` if there isn't one already.
+
+## Service accounts
+
+Neither daemon needs root, and the service files run each under its own
+account. Create the accounts once, and let xlxd read its settings:
+
+```bash
+useradd --system --no-create-home --shell /usr/sbin/nologin xlxd
+useradd --system --no-create-home --shell /usr/sbin/nologin ambed
+chown root:xlxd /xlxd/xlxd.ini
+chmod 640 /xlxd/xlxd.ini
+```
+
+The other files in `/xlxd` and `/ambed` only have to be readable by those
+accounts, which they are after `make install`.
 
 ## XLXd with systemd
 
@@ -27,9 +43,11 @@ systemctl daemon-reload
 systemctl enable --now xlxd
 ```
 
-XLXd writes its own process ID to `/var/log/xlxd.pid`, which the dashboard
-reads. If you change `PID_PATH` in `xlxd.ini`, change `PIDFile=` in the unit to
-match.
+XLXd writes its process ID to `/run/xlxd/xlxd.pid` and its status report to
+`/run/xlxd/xlxd.xml`, and the dashboard reads both. The unit creates
+`/run/xlxd` at start and removes it at stop. If you change `PID_PATH` in
+`xlxd.ini`, change `PIDFile=` in the unit to match, and keep both files in a
+directory the `xlxd` account can write to.
 
 XLXd logs to syslog. To follow it:
 
@@ -43,13 +61,18 @@ example a missing or broken `xlxd.ini`. Check the log if it won't start.
 ## AMBEd with systemd
 
 ```bash
+cp 99-ambed.rules /etc/udev/rules.d/
+udevadm control --reload
+udevadm trigger --subsystem-match=usb
 cp ambed.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now ambed
 ```
 
-The unit unloads the kernel's FTDI driver, the `ftdi_sio` module, before
-starting, so the FTDI D2XX driver can claim the AMBE dongles. See `ambed/README.md` for
+The udev rule lets the `ambed` account open the AMBE dongles. The unit unloads
+the kernel's FTDI driver, the `ftdi_sio` module, before starting, so the FTDI
+D2XX driver can claim them; that one command runs as root, AMBEd itself does
+not. See `ambed/README.md` for
 the driver setup and `ambed.ini`.
 
 ## Managing the services
@@ -77,8 +100,9 @@ update-rc.d xlxd defaults
 service xlxd start
 ```
 
-It runs `/xlxd/xlxd /xlxd/xlxd.ini`. Edit `DAEMON` and `ARGUMENTS` at the top of
-the script if yours are elsewhere.
+It runs `/xlxd/xlxd /xlxd/xlxd.ini` as the `xlxd` account, and creates
+`/run/xlxd` for the pid and XML files. Edit `DAEMON` and `ARGUMENTS` at the top
+of the script if yours are elsewhere.
 
 ## AMBEd without systemd
 
@@ -89,8 +113,9 @@ update-rc.d ambed defaults
 service ambed start
 ```
 
-It runs `/ambed/ambed /ambed/ambed.ini`. Edit `DAEMON` and `ARGUMENTS` at the
-top of the script if yours are elsewhere.
+It runs `/ambed/ambed /ambed/ambed.ini` as the `ambed` account, so install
+`99-ambed.rules` first, as above. Edit `DAEMON` and `ARGUMENTS` at the top of
+the script if yours are elsewhere.
 
 AMBEd runs in the foreground and writes its log to its output, so the script
 runs it in the background and sends the log to syslog, tagged `ambed`. Like

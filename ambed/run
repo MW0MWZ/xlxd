@@ -3,4 +3,4 @@
 
 sudo rmmod ftdi_sio
 sudo rmmod usbserial
-sudo /ambed/ambed /ambed/ambed.ini &
+sudo -u ambed /ambed/ambed /ambed/ambed.ini &

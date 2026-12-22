@@ -32,6 +32,7 @@
 #include "creflector.h"
 #include "cgatekeeper.h"
 
+#include <netinet/in.h>
 #include <netinet/ip.h>
 #include <netinet/ip_icmp.h>
 
@@ -78,11 +79,12 @@ bool CG3Protocol::Init(void)
         std::cout << "Error opening socket on port UDP" << g_Config.GetPort("G3_CONFIG_PORT") << " on ip " << g_Reflector.GetListenIp() << std::endl;
     }
 
-#ifndef DEBUG_NO_G3_ICMP_SOCKET
-    ok &= m_IcmpRawSocket.Open(IPPROTO_ICMP);
-    if ( !ok )
+    // have the kernel report the ICMP errors our DV packets and pings draw,
+    // IcmpTask() reads them. Without it a closed station is only dropped
+    // after the long timeout.
+    if ( ok && !m_Socket.EnableErrorQueue() )
     {
-        std::cout << "Error opening raw socket for ICMP" << std::endl;
+        std::cout << "G3: ICMP error reports not available, closed stations are dropped on timeout only" << std::endl;
     }
 
     if (ok)
@@ -92,7 +94,6 @@ bool CG3Protocol::Init(void)
         {
             m_pPresenceThread = new std::thread(PresenceThread, this);
             m_pConfigThread = new std::thread(ConfigThread, this);
-            m_pIcmpThread = new std::thread(IcmpThread, this);
         }
         catch (const std::system_error& e)
         {
@@ -100,7 +101,6 @@ bool CG3Protocol::Init(void)
             // ... threads will be cleaned up on the call to ::Close()
         }
     }
-#endif
     
     // update time
     m_LastKeepaliveTime.Now();
@@ -130,13 +130,6 @@ void CG3Protocol::Close(void)
         delete m_pConfigThread;
         m_pConfigThread = nullptr;
     }
-
-    if (m_pIcmpThread)
-    {
-        m_pIcmpThread->join();
-        delete m_pIcmpThread;
-        m_pIcmpThread = nullptr;
-    }
 }
 
 
@@ -156,14 +149,6 @@ void CG3Protocol::ConfigThread(CG3Protocol *This)
     while ( !This->m_bStopThread )
     {
         This->ConfigTask();
-    }
-}
-
-void CG3Protocol::IcmpThread(CG3Protocol *This)
-{
-    while ( !This->m_bStopThread )
-    {
-        This->IcmpTask();
     }
 }
 
@@ -375,11 +360,12 @@ void CG3Protocol::ConfigTask(void)
 
 void CG3Protocol::IcmpTask(void)
 {
-    CBuffer Buffer;
     CIp Ip;
     int iIcmpType;
 
-    if ((iIcmpType = m_IcmpRawSocket.IcmpReceive(&Buffer, &Ip, 20)) != -1)
+    // read every error report waiting on the DV socket, Ip is the station
+    // the packet that drew the error was sent to
+    while ((iIcmpType = m_Socket.ReceiveError(&Ip)) != -1)
     {
         if (iIcmpType == ICMP_DEST_UNREACH)
         {
@@ -484,6 +470,9 @@ void CG3Protocol::Task(void)
             //std::cout << "Invalid client " <<  Ip << std::endl;
         }
     }
+
+    // drop the stations our packets could not reach
+    IcmpTask();
 
     // handle end of streaming timeout
     CheckStreamsTimeout();

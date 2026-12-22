@@ -101,8 +101,8 @@ int main(int argc, const char * argv[])
         exit(EXIT_SUCCESS);
     }
     
-    // Change File Mask
-    ::umask(0);
+    // Files we create are ours to write and for others to read
+    ::umask(022);
     
     //Create a new Signature Id for our child
     sid = ::setsid();

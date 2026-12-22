@@ -98,9 +98,25 @@ The old form, `xlxd <callsign> <listen-ip> <ambed-ip>`, no longer starts the ref
 3. If you changed anything else in `main.h` that is now in `xlxd.ini` (ports, YSF autolink, gains, file paths), set it in `xlxd.ini` instead.
 4. Change your start-up script or unit to run `xlxd /xlxd/xlxd.ini`. `scripts/xlxd.service` is a ready-made systemd unit.
 
-xlxd checks `xlxd.ini` every 3 minutes and reloads it when it changes. Most settings apply without a restart; the file says which ones need one. xlxd now writes its own pid file, `/var/log/xlxd.pid` by default (`PID_PATH`).
+xlxd checks `xlxd.ini` every 3 minutes and reloads it when it changes. Most settings apply without a restart; the file says which ones need one. xlxd now writes its own pid file, `/run/xlxd/xlxd.pid` by default (`PID_PATH`).
 
 ---
+
+## Important: xlxd and AMBEd No Longer Run as Root (XLX v2.8.0)
+
+Neither daemon needs root, and the service files in `scripts/` now run xlxd as the `xlxd` account and AMBEd as the `ambed` account. To upgrade an existing install:
+
+1. Create the accounts:
+   ```bash
+   useradd --system --no-create-home --shell /usr/sbin/nologin xlxd
+   useradd --system --no-create-home --shell /usr/sbin/nologin ambed
+   ```
+2. Let xlxd read its settings, and nobody else: `chown root:xlxd /xlxd/xlxd.ini` and `chmod 640 /xlxd/xlxd.ini`.
+3. Install the new `scripts/xlxd.service` (or `scripts/xlxd` init script). It creates `/run/xlxd`, where xlxd now writes `xlxd.pid` and `xlxd.xml`; they used to be in `/var/log`.
+4. Point the dashboard at the new files: `PIDFile` and `XMLFile` in `pgs/config.inc.php` are `/run/xlxd/xlxd.pid` and `/run/xlxd/xlxd.xml`. If you set `PID_PATH` or `XML_PATH` in `xlxd.ini`, the `xlxd` account must be able to write there.
+5. For AMBEd, install `scripts/99-ambed.rules` and the new `scripts/ambed.service`. See `scripts/README.md`.
+
+Icom G3 terminal mode no longer opens a raw ICMP socket, which was the one thing in xlxd that needed root.
 
 ## Important: AMBEd Update Required for XLX v2.6.0+
 
@@ -356,7 +372,11 @@ the file every 3 minutes, and most changes apply without a restart; the file
 says which ones need one.
 
 #### Setup the service
+xlxd runs as its own account, not root:
 ```bash
+useradd --system --no-create-home --shell /usr/sbin/nologin xlxd
+chown root:xlxd /xlxd/xlxd.ini
+chmod 640 /xlxd/xlxd.ini
 cp ~/xlxd/scripts/xlxd.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable xlxd
@@ -453,8 +473,8 @@ reaches only this machine, which suits a dashboard or monitor running locally
 and needs no firewall rule. Use `0.0.0.0` for every interface, or a specific
 address (such as a VPN or tunnel IP) to expose it on just that one. It is
 separate from the reflector's own `LISTEN_IP`. All three settings need a
-restart to take effect, and `xlxd.ini` should be readable only by root so the
-key stays private.
+restart to take effect, and `xlxd.ini` should be readable only by root and the
+`xlxd` group so the key stays private.
 
 The key and the feed travel as plain text. On the default loopback address
 that never leaves the machine; if you bind it to a network address, carry it

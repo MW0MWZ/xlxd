@@ -64,7 +64,7 @@ int main(int argc, const char * argv[])
     }
     
     // Change File Mask
-    ::umask(0);
+    ::umask(022);
     
     //Create a new Signature Id for our child
     sid = ::setsid();

@@ -32,7 +32,6 @@
 #include "cdvheaderpacket.h"
 #include "cdvframepacket.h"
 #include "cdvlastframepacket.h"
-#include "crawsocket.h"
 #include "cudpmsgsocket.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////
@@ -68,7 +67,6 @@ public:
     CG3Protocol() :
         m_pPresenceThread(nullptr),
         m_pConfigThread(nullptr),
-        m_pIcmpThread(nullptr),
         m_GwAddress(0u),
         m_Modules("*"),
         m_LastModTime(0) {}
@@ -89,7 +87,6 @@ protected:
     // threads
     static void PresenceThread(CG3Protocol *);
     static void ConfigThread(CG3Protocol *);
-    static void IcmpThread(CG3Protocol *);
 
     // helper tasks
     void PresenceTask(void);
@@ -125,7 +122,6 @@ protected:
 protected:
     std::thread         *m_pPresenceThread;
     std::thread         *m_pConfigThread;
-    std::thread         *m_pIcmpThread;
 
     // time
     CTimePoint          m_LastKeepaliveTime;
@@ -134,7 +130,6 @@ protected:
     CUdpSocket          m_DvOutSocket;
     CUdpSocket          m_PresenceSocket;
     CUdpMsgSocket       m_ConfigSocket;
-    CRawSocket          m_IcmpRawSocket;
 
     // optional params
     uint32              m_GwAddress;

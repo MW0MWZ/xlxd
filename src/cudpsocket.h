@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 31/10/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -91,9 +92,17 @@ public:
     int SendVoice(const CBuffer &, const CIp &, uint16);
     static void LogDscpStatus(void);
 
+    // ICMP errors for packets sent from this socket
+    bool EnableErrorQueue(void);
+    int  ReceiveError(CIp *);
+
 protected:
+    // sendto on our socket
+    int SendTo(const void *, size_t, int, const struct sockaddr *, socklen_t);
+
     // data
     int                 m_Socket;
+    bool                m_bErrorQueue = false;
     struct sockaddr_in  m_SocketAddr;
     int                 m_iCurrentTos = 0;  // last IP_TOS set on m_Socket.
                                             // Zero matches a fresh socket's

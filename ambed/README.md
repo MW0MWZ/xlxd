@@ -92,9 +92,19 @@ Everything is set in `ambed.ini`. Set `LISTEN_IP` first: `127.0.0.1` if xlxd is 
 the same machine, otherwise the machine's own address. Without the file AMBEd
 uses the defaults in `main.h` and listens on `127.0.0.1`.
 
-AMBEd must run as root because of the FTDI driver, and the kernel's own FTDI
-driver, the `ftdi_sio` module, must be unloaded so it doesn't claim the
-dongles. Plug in at least one device first.
+AMBEd does not need root. It runs as its own account, `ambed`, and a udev rule
+lets that account open the dongles:
+
+```bash
+useradd --system --no-create-home --shell /usr/sbin/nologin ambed
+cp ../scripts/99-ambed.rules /etc/udev/rules.d/
+udevadm control --reload
+udevadm trigger --subsystem-match=usb
+```
+
+The kernel's own FTDI driver, the `ftdi_sio` module, must be unloaded so it
+doesn't claim the dongles; that step does need root, and the service files do
+it. Plug in at least one device first.
 
 To run it as a service, copy `../scripts/ambed.service` to
 `/etc/systemd/system/`:
@@ -107,14 +117,23 @@ After=network-online.target
 
 [Service]
 Type=simple
-User=root
-Group=root
+User=ambed
+Group=ambed
 # free the dongles from the kernel's FTDI serial driver, so the FTDI D2XX
-# driver can claim them
-ExecStartPre=-/sbin/rmmod ftdi_sio
+# driver can claim them. The + runs this one command as root.
+ExecStartPre=+-/sbin/rmmod ftdi_sio
 ExecStart=/ambed/ambed /ambed/ambed.ini
 Restart=on-abnormal
 RestartSec=5
+
+# keep the service away from the rest of the system
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
 
 [Install]
 WantedBy=multi-user.target

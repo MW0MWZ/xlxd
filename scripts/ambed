@@ -19,8 +19,11 @@ PATH=/sbin:/bin:/usr/sbin:/usr/bin
 NAME="ambed"
 DAEMON="/ambed/ambed"
 ARGUMENTS="/ambed/ambed.ini"
-USER=root
-GROUP=root
+# AMBEd runs as its own user, not root. Create it once with:
+#   useradd --system --no-create-home --shell /usr/sbin/nologin ambed
+# and install 99-ambed.rules so that user may open the dongles.
+USER=ambed
+GROUP=ambed
 
 [ -f $DAEMON ] || exit 0
 

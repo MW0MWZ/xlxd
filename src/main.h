@@ -45,8 +45,8 @@
 
 // version -----------------------------------------------------
 #define VERSION_MAJOR                   2
-#define VERSION_MINOR                   7
-#define VERSION_REVISION                2
+#define VERSION_MINOR                   8
+#define VERSION_REVISION                0
 
 // global ------------------------------------------------------
 #define RUN_AS_DAEMON
@@ -74,7 +74,6 @@
 // debug -------------------------------------------------------
 //#define DEBUG_NO_ERROR_ON_XML_OPEN_FAIL
 //#define DEBUG_DUMPFILE
-//#define DEBUG_NO_G3_ICMP_SOCKET
 
 // reflector ---------------------------------------------------
 #define NB_OF_MODULES                   26
@@ -248,13 +247,13 @@
 #define JSON_SESSION_TIMEOUT            120                                 // seconds of silence before a connected monitor is dropped (it should "ping <key>" every ~30s)
 
 // system paths -------------------------------------------------
-#define XML_PATH                        "/var/log/xlxd.xml"                 // [ini]
-#define PID_PATH                        "/var/log/xlxd.pid"                 // [ini]
+#define XML_PATH                        "/run/xlxd/xlxd.xml"                // [ini]
+#define PID_PATH                        "/run/xlxd/xlxd.pid"                // [ini]
 #define WHITELIST_PATH                  "/xlxd/xlxd.whitelist"              // [ini]
 #define BLACKLIST_PATH                  "/xlxd/xlxd.blacklist"              // [ini]
 #define INTERLINK_PATH                  "/xlxd/xlxd.interlink"              // [ini]
 #define TERMINAL_PATH                   "/xlxd/xlxd.terminal"               // [ini]
-#define DEBUGDUMP_PATH                  "/var/log/xlxd.debug"
+#define DEBUGDUMP_PATH                  "/run/xlxd/xlxd.debug"
 
 // system constants ---------------------------------------------
 #define NB_MODULES_MAX                  26

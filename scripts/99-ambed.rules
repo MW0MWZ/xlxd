@@ -1,0 +1,8 @@
+# udev rule for AMBEd: lets the ambed group open the DVSI AMBE dongles, which
+# are FTDI USB devices, so AMBEd does not have to run as root.
+#
+#   cp 99-ambed.rules /etc/udev/rules.d/
+#   udevadm control --reload
+#   udevadm trigger --subsystem-match=usb
+#
+SUBSYSTEM=="usb", ATTR{idVendor}=="0403", GROUP="ambed", MODE="0660"

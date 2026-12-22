@@ -5,14 +5,31 @@ After=network-online.target
 
 [Service]
 Type=forking
+# xlxd needs no root rights, it runs as its own user. Create it once with:
+#   useradd --system --no-create-home --shell /usr/sbin/nologin xlxd
+User=xlxd
+Group=xlxd
+# /run/xlxd, for the pid and XML files
+RuntimeDirectory=xlxd
+RuntimeDirectoryMode=0755
 # must match PID_PATH in xlxd.ini
-PIDFile=/var/log/xlxd.pid
-User=root
-Group=root
+PIDFile=/run/xlxd/xlxd.pid
 Nice=-20
 ExecStart=/xlxd/xlxd /xlxd/xlxd.ini
 Restart=on-abnormal
 RestartSec=5
+
+# keep the service away from the rest of the system
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target

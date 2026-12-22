@@ -4,6 +4,7 @@
 //
 //  Created by Jean-Luc Deltombe (LX3JL) on 31/10/2015.
 //  Copyright © 2015 Jean-Luc Deltombe (LX3JL). All rights reserved.
+//  Copyright 2026 Andy Taylor (MW0MWZ)
 //
 // ----------------------------------------------------------------------------
 //    This file is part of xlxd.
@@ -27,6 +28,10 @@
 #include <string.h>
 #include "creflector.h"
 #include "cudpsocket.h"
+
+#ifdef __linux__
+#include <linux/errqueue.h>
+#endif
 
 
 ////////////////////////////////////////////////////////////////////////////////////////
@@ -87,6 +92,7 @@ bool CUdpSocket::Open(uint16 uiPort, const CIp &Ip)
             // SetTosIfChanged(0) after open is a no-op cache hit.
             m_iCurrentTos = 0;
             m_bTosValid   = true;
+            m_bErrorQueue = false;
 
             open = true;
         }
@@ -221,6 +227,88 @@ void CUdpSocket::SetTosIfChanged(int tos)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////
+// ICMP errors for packets sent from this socket
+//
+// With the error queue on, the kernel keeps the ICMP errors that come back
+// for our own packets, and ReceiveError() reads them. This needs no
+// privilege, unlike a raw ICMP socket.
+
+bool CUdpSocket::EnableErrorQueue(void)
+{
+#ifdef IP_RECVERR
+    int on = 1;
+    if ( (m_Socket != -1) &&
+         (setsockopt(m_Socket, IPPROTO_IP, IP_RECVERR, &on, sizeof(on)) == 0) )
+    {
+        m_bErrorQueue = true;
+    }
+#endif
+    return m_bErrorQueue;
+}
+
+// Returns the ICMP type of the next queued error and sets Ip to where the
+// packet that caused it was sent, 0 for an error that did not come from
+// ICMP, or -1 when the queue is empty. Never blocks.
+
+int CUdpSocket::ReceiveError(CIp *Ip)
+{
+    int type = -1;
+
+#ifdef IP_RECVERR
+    if ( (m_Socket != -1) && m_bErrorQueue )
+    {
+        struct sockaddr_in Sin;
+        char control[512];
+        struct msghdr msg;
+
+        ::memset(&Sin, 0, sizeof(Sin));
+        ::memset(&msg, 0, sizeof(msg));
+        msg.msg_name = &Sin;
+        msg.msg_namelen = sizeof(Sin);
+        msg.msg_control = control;
+        msg.msg_controllen = sizeof(control);
+
+        // no data buffer, only the error report is wanted
+        if ( ::recvmsg(m_Socket, &msg, MSG_ERRQUEUE | MSG_DONTWAIT) != -1 )
+        {
+            type = 0;
+            for ( struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg); cmsg != NULL; cmsg = CMSG_NXTHDR(&msg, cmsg) )
+            {
+                if ( (cmsg->cmsg_level == IPPROTO_IP) && (cmsg->cmsg_type == IP_RECVERR) )
+                {
+                    struct sock_extended_err ee;
+                    ::memcpy(&ee, CMSG_DATA(cmsg), sizeof(ee));
+                    if ( (ee.ee_origin == SO_EE_ORIGIN_ICMP) &&
+                         (msg.msg_namelen >= sizeof(Sin)) && (Sin.sin_family == AF_INET) )
+                    {
+                        type = ee.ee_type;
+                        Ip->SetSockAddr(&Sin);
+                    }
+                }
+            }
+        }
+    }
+#else
+    (void)Ip;
+#endif
+    return type;
+}
+
+// sendto() on our socket. With the error queue on, a send can fail once
+// with the error an earlier packet to some other station drew, so that
+// send is repeated: the failed call has cleared the error.
+
+int CUdpSocket::SendTo(const void *data, size_t len, int flags, const struct sockaddr *to, socklen_t tolen)
+{
+    int result = (int)::sendto(m_Socket, data, len, flags, to, tolen);
+    if ( (result == -1) && m_bErrorQueue && (errno != EAGAIN) && (errno != EWOULDBLOCK) )
+    {
+        result = (int)::sendto(m_Socket, data, len, flags, to, tolen);
+    }
+    return result;
+}
+
+////////////////////////////////////////////////////////////////////////////////////////
 // write — signalling (keepalives, logins, acks, disconnects).
 // DSCP 0 / best-effort so the voice class gets scheduled ahead of these
 // on any hop that respects DSCP.
@@ -230,7 +318,7 @@ int CUdpSocket::Send(const CBuffer &Buffer, const CIp &Ip)
     if ( m_Socket == -1 ) return -1;
     SetTosIfChanged(0);
     CIp temp(Ip);
-    return (int)::sendto(m_Socket,
+    return (int)SendTo(
            (void *)Buffer.data(), Buffer.size(),
            0, (struct sockaddr *)temp.GetSockAddr(), sizeof(struct sockaddr_in));
 }
@@ -240,7 +328,7 @@ int CUdpSocket::Send(const char *Buffer, const CIp &Ip)
     if ( m_Socket == -1 ) return -1;
     SetTosIfChanged(0);
     CIp temp(Ip);
-    return (int)::sendto(m_Socket,
+    return (int)SendTo(
            (void *)Buffer, ::strlen(Buffer),
            0, (struct sockaddr *)temp.GetSockAddr(), sizeof(struct sockaddr_in));
 }
@@ -251,7 +339,7 @@ int CUdpSocket::Send(const CBuffer &Buffer, const CIp &Ip, uint16 destport)
     SetTosIfChanged(0);
     CIp temp(Ip);
     temp.GetSockAddr()->sin_port = htons(destport);
-    return (int)::sendto(m_Socket,
+    return (int)SendTo(
                          (void *)Buffer.data(), Buffer.size(),
                          0, (struct sockaddr *)temp.GetSockAddr(), sizeof(struct sockaddr_in));
 }
@@ -262,7 +350,7 @@ int CUdpSocket::Send(const char *Buffer, const CIp &Ip, uint16 destport)
     SetTosIfChanged(0);
     CIp temp(Ip);
     temp.GetSockAddr()->sin_port = htons(destport);
-    return (int)::sendto(m_Socket,
+    return (int)SendTo(
                          (void *)Buffer, ::strlen(Buffer),
                          0, (struct sockaddr *)temp.GetSockAddr(), sizeof(struct sockaddr_in));
 }
@@ -288,7 +376,7 @@ int CUdpSocket::SendVoice(const CBuffer &Buffer, const CIp &Ip)
     int retries = 0;
     do
     {
-        result = (int)::sendto(m_Socket,
+        result = (int)SendTo(
                (void *)Buffer.data(), Buffer.size(),
                0, (struct sockaddr *)temp.GetSockAddr(), sizeof(struct sockaddr_in));
         int saved_errno = errno;
@@ -318,7 +406,7 @@ int CUdpSocket::SendVoice(const CBuffer &Buffer, const CIp &Ip, uint16 destport)
     int retries = 0;
     do
     {
-        result = (int)::sendto(m_Socket,
+        result = (int)SendTo(
                          (void *)Buffer.data(), Buffer.size(),
                          0, (struct sockaddr *)temp.GetSockAddr(), sizeof(struct sockaddr_in));
         int saved_errno = errno;

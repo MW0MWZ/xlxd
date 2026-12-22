@@ -54,8 +54,8 @@ $PageOptions['IRCDDB']['Show']                       = true;        // Show live
 // $PageOptions['IRCDDB']['URL']                     = 'http://live.ircddb.net:8080';  // Optional: Override ircddb server URL
 // $PageOptions['IRCDDB']['Page']                    = 'ircddblive5.html';             // Optional: Override ircddb page
 
-$Service['PIDFile']                                  = '/var/log/xlxd.pid';
-$Service['XMLFile']                                  = '/var/log/xlxd.xml';
+$Service['PIDFile']                                  = '/run/xlxd/xlxd.pid';
+$Service['XMLFile']                                  = '/run/xlxd/xlxd.xml';
 
 $CallingHome['Active']                               = false;					               // xlx phone home, true or false
 $CallingHome['MyDashBoardURL']                       = 'http://your_dashboard';			       // dashboard url

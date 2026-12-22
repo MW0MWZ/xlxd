@@ -5,14 +5,26 @@ After=network-online.target
 
 [Service]
 Type=simple
-User=root
-Group=root
+# AMBEd runs as its own user, not root. Create it once with:
+#   useradd --system --no-create-home --shell /usr/sbin/nologin ambed
+# and install 99-ambed.rules so that user may open the dongles.
+User=ambed
+Group=ambed
 # free the dongles from the kernel's FTDI serial driver, so the FTDI D2XX
-# driver can claim them
-ExecStartPre=-/sbin/rmmod ftdi_sio
+# driver can claim them. The + runs this one command as root.
+ExecStartPre=+-/sbin/rmmod ftdi_sio
 ExecStart=/ambed/ambed /ambed/ambed.ini
 Restart=on-abnormal
 RestartSec=5
+
+# keep the service away from the rest of the system
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
 
 [Install]
 WantedBy=multi-user.target
